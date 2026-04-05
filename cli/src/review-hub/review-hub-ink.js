@@ -14,8 +14,9 @@ const VIEWPORT_ROWS = 14;
  * @param {object} props
  * @param {HubLine[]} props.lines
  * @param {(fullName: string) => void} props.onPickRepo
+ * @param {() => void} [props.onBack] Called when user presses Backspace/Esc to go back
  */
-export function ReviewHubInk({ lines, onPickRepo }) {
+export function ReviewHubInk({ lines, onPickRepo, onBack }) {
   const { exit } = useApp();
   const { stdout } = useStdout();
   /** @type {React.MutableRefObject<{ firstListRow: number, viewStart: number, slice: HubLine[] } | null>} */
@@ -91,7 +92,9 @@ export function ReviewHubInk({ lines, onPickRepo }) {
       return;
     }
 
-    if (input === "q" || key.escape) {
+    const backKey = key.backspace || key.delete || input === "\x7f" || input === "\b";
+    if (input === "q" || key.escape || backKey) {
+      onBack?.();
       exit();
       return;
     }
@@ -159,7 +162,7 @@ export function ReviewHubInk({ lines, onPickRepo }) {
     Box,
     { flexDirection: "column", padding: 1 },
     React.createElement(Text, { color: "cyan", bold: true }, "nugit review — repositories"),
-    React.createElement(Text, { dimColor: true }, "j/k · 1-9 open · Enter/Space · click · wheel · q quit"),
+    React.createElement(Text, { dimColor: true }, "j/k · 1-9 open · Enter/Space · click · wheel · Backspace/q back"),
     status ? React.createElement(Text, { dimColor: true }, status) : null,
     ...rendered
   );

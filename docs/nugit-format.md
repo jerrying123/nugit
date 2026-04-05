@@ -1,6 +1,8 @@
-# `.nugit` stack file format
+# `.nugit` stack file format (historical)
 
-Stack definitions live in the repository under **`.nugit/`** so the **CLI** and **VS Code extension** can read or update them without a server.
+> **Note:** The nugit CLI no longer reads or writes `.nugit/stack.json`. Stack discovery is inference-only (open PR chains). This document is kept for historical reference only. The VS Code extension and any third-party tooling that relies on this format will need to migrate to inference-based approaches.
+
+Stack definitions formerly lived in the repository under **`.nugit/`** so the **CLI** and **VS Code extension** could read or update them without a server.
 
 ## Primary file
 

@@ -159,18 +159,6 @@ export function decodeGithubFileContent(item) {
   return Buffer.from(item.content.replace(/\s/g, ""), "base64").toString("utf8");
 }
 
-export async function fetchRemoteStackJson(repoFullName, ref) {
-  const [owner, repo] = repoFullName.split("/");
-  if (!owner || !repo) {
-    throw new Error("repoFullName must be owner/repo");
-  }
-  const item = await getGithubContents(owner, repo, ".nugit/stack.json", ref);
-  const text = decodeGithubFileContent(item);
-  if (!text) {
-    throw new Error("Could not read .nugit/stack.json from GitHub");
-  }
-  return JSON.parse(text);
-}
 
 export async function getPull(owner, repo, number) {
   return githubGetPull(owner, repo, number);

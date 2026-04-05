@@ -1,8 +1,30 @@
 import { githubListAllOpenPulls } from "../github-rest.js";
 import { inferPrChainsFromOpenPulls } from "../stack-infer-from-prs.js";
-import { stackTipPrNumber } from "../stack-discover.js";
 import { inferChainsToPickStacks } from "./infer-chains-to-pick-stacks.js";
 import { matchesPickerViewingStack } from "./stack-pick-sort.js";
+
+/**
+ * Stack tip PR # from layer.tip, else top entry by position in doc.prs.
+ * @param {Record<string, unknown>} doc
+ * @returns {number | null}
+ */
+export function stackTipPrNumber(doc) {
+  const layer = doc.layer;
+  if (layer && typeof layer === "object") {
+    const tip = /** @type {{ tip?: { pr_number?: number } }} */ (layer).tip;
+    if (tip && typeof tip === "object" && typeof tip.pr_number === "number" && tip.pr_number >= 1) {
+      return tip.pr_number;
+    }
+  }
+  const prs = Array.isArray(doc.prs) ? doc.prs : [];
+  if (!prs.length) return null;
+  const sorted = [...prs].sort(
+    (a, b) => (/** @type {{ position?: number }} */ (a).position ?? 0) - (/** @type {{ position?: number }} */ (b).position ?? 0)
+  );
+  const top = sorted[sorted.length - 1];
+  const n = top && typeof top === "object" ? /** @type {{ pr_number?: number }} */ (top).pr_number : undefined;
+  return typeof n === "number" && n >= 1 ? n : null;
+}
 
 /**
  * PR numbers from GitHub open-pull payloads (see {@link githubListAllOpenPulls}).

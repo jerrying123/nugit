@@ -245,6 +245,41 @@ export async function githubSearchRepositories(q, perPage = 20, page = 1) {
   return githubRestJson("GET", `/search/repositories?${query.toString()}`);
 }
 
+/**
+ * List branches in a repository (one page).
+ * @param {string} owner
+ * @param {string} repo
+ * @param {number} [page] 1-based
+ * @param {number} [perPage] max 100
+ */
+export async function githubListBranches(owner, repo, page = 1, perPage = 100) {
+  const pp = Math.min(100, Math.max(1, perPage));
+  const p = Math.max(1, page);
+  return githubRestJson(
+    "GET",
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches?page=${p}&per_page=${pp}`
+  );
+}
+
+/**
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {Promise<unknown[]>}
+ */
+export async function githubListAllBranches(owner, repo) {
+  /** @type {unknown[]} */
+  const all = [];
+  let page = 1;
+  for (;;) {
+    const chunk = await githubListBranches(owner, repo, page, 100);
+    if (!Array.isArray(chunk) || chunk.length === 0) break;
+    all.push(...chunk);
+    if (chunk.length < 100) break;
+    page += 1;
+  }
+  return all;
+}
+
 export async function githubSearchIssues(q, perPage = 30, page = 1) {
   const pp = Math.min(100, Math.max(1, perPage));
   const p = Math.max(1, page);

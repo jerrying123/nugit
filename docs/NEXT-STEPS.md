@@ -10,30 +10,35 @@ This file is the **ordered tracker**: what to verify next, what to prune after t
 
 1. **`docs/supported-workflows.md`** — Extend the right **user journey** so the feature is part of committed scope.
 2. **This file** — Add a row below under **In-flight features** (or extend Phase 1) with **manual test steps**. Automated tests alone are not sufficient; **each feature gets explicit manual verification** until checked off or deferred with a note.
-3. **Stack-shaped changes on GitHub** — If the feature is visible as **stacked PRs**, **`.nugit/stack.json`** on branch heads, or **split/propagate** outcomes, add a **test-repo recipe**: e.g. **`nugit view --repo jerrying123/test-repo --ref demo/…`**, branch/PR identifiers, and update **[jerrying123/test-repo](https://github.com/jerrying123/test-repo)** README (or linked doc) so anyone can open the same stack in one step. If the demo does not exist yet, keep an open row here until branches/PRs are published.
+3. **Stack-shaped changes on GitHub** — If the feature is visible as **stacked PRs** or **split/propagate** outcomes, add a **test-repo recipe**: e.g. **`nugit view --repo jerrying123/test-repo`**, branch/PR identifiers, and update **[jerrying123/test-repo](https://github.com/jerrying123/test-repo)** README (or linked doc) so anyone can open the same stack in one step.
 
 ---
 
 ## Current focus
 
-*Edit this block to the single next thing you’re doing (owner + optional date).*
-
 | | |
 |--|--|
-| **Now** | *(e.g. Manual pass: `nugit split` e2e on test-repo)* |
-| **Then** | *(e.g. Stack discovery modes + `stack graph --live`)* |
-| **Blocked on** | *(optional)* |
+| **Now** | Manual pass: Backspace nav, Repo Actions page, Branches/PRs page, split-pane graph |
+| **Then** | `nugit split` e2e on test-repo |
+| **Blocked on** | — |
 
 ---
 
 ## In-flight features (manual test + test-repo visibility)
 
-*Append a row when implementing a new user-visible feature. Remove or check off when verified.*
-
-| Feature / change | Manual verification (steps) | test-repo visibility (if stack diff / PR stack) | Done |
-|--------------------|----------------------------|-------------------------------------------------|:----:|
-| **`nugit review` + browse + approve** | OAuth + PAT: hub sort, pick repo, inferred stack, **`a`** / **`e`**, **browse** tab + Enter preview, **`K`** clone; **`--auto-apply`** + **`review-autoapprove.json`** on a stale merge-only PR | Open stacked demo PRs on **test-repo**, run **`nugit review`** → pick repo → confirm chain matches **`nugit view --repo jerrying123/test-repo --ref`** tip branch | ☐ |
-| *(example)* | *(e.g. run `nugit split --pr N`, confirm stack.json)* | *(e.g. `nugit view --repo jerrying123/test-repo --ref demo/...`)* | ☐ |
+| Feature / change | Manual verification (steps) | test-repo visibility | Done |
+|--------------------|----------------------------|-----------------------|:----:|
+| **Back-stack navigation (Backspace = one page back)** | Run `nugit`, go home → review hub (`[s]`), press Backspace → confirm you are back at home. Repeat: home → search → Backspace → home. Then home → `[Enter]` cwd → repo actions → `[Enter]` viewer → Backspace → repo actions → Backspace → home. | — | ☐ |
+| **Repo Actions page** | After selecting any repo (via cwd, hub, or search), confirm the Repo Actions page appears with `[Enter]` Review stacks and `[b]` Branches / PRs. Confirm `Backspace` goes back to the previous screen. | `nugit --repo jerrying123/test-repo` | ☐ |
+| **Branches / PRs page** | From Repo Actions, press `[b]`. In a cloned repo: confirm local branches show `local_ahead` / `local_only` as appropriate. Press `[o]` on a branch → browser opens compare URL. Press `[p]` on a local-ahead branch → git push runs. Press `[Enter]` → gh pr create or compare URL. | — | ☐ |
+| **Default `nugit` hub (bare invocation)** | Run `nugit` on a TTY in a git repo: confirm home screen shows `[Enter]` current dir, `[s]` review hub, `[o]` open remote, `[q]` quit. Press each key. | — | ☐ |
+| **Inference-only stack discovery** | `nugit --repo jerrying123/test-repo` → Repo Actions → Review stacks — pick a stack from the inferred chains list (no `.nugit` on heads needed). | `nugit --repo jerrying123/test-repo` | ☐ |
+| **Split-pane stack picker graph** | From the stack picker with ≥2 stacks: confirm left pane shows a railroad graph, right pane shows compact list. Move cursor with `j`/`k` → selected stack branch highlights yellow in graph. Non-main `base_ref` shows as trunk label. On narrow terminals (< 64 cols) falls back to stacked list. | `nugit --repo jerrying123/test-repo` (need ≥2 inferred chains) | ☐ |
+| **Single-PR stack auto-select** | Open a repo with a single-PR chain. Confirm the shell viewer opens with the PR already active — approve/review keys (`a`, `e`) work immediately without pressing `j`/`k`. | — | ☐ |
+| **Review hub back-stack** | `nugit --review-hub` → hub screen → pick repo → Repo Actions → Backspace → hub screen → Backspace → home. | — | ☐ |
+| **`nugit --no-tui --repo jerrying123/test-repo`** | Confirm non-interactive stack summary prints to stdout. | — | ☐ |
+| **`nugit --no-tui --review-hub`** | Confirm repo list (sorted by pending reviews) prints to stdout. | — | ☐ |
+| **`nugit split` (no `.nugit` output)** | Split a PR, confirm no `.nugit/stack.json` is created; viewer refreshes from GitHub inference with new PR numbers. | `nugit --repo jerrying123/test-repo` after split | ☐ |
 
 ---
 
@@ -43,15 +48,13 @@ Goal: each **user journey** in [supported-workflows.md](./supported-workflows.md
 
 | Step | Journey (see supported doc) | Task | Done |
 |------|----------------------------|------|:----:|
-| 1.1 | §2 Stack in clone | **`nugit split`** end-to-end: clean tree, **same-repo** PR, TUI → branches → push → new PRs → local **`stack.json`** + history. Try **`--dry-run`** first. | ☐ |
-| 1.2 | §6 Discovery | **`nugit stack list`**, **`stack index`**, **`stack graph`** (with/without **`--live`**); **`stackDiscovery`** **eager** / **lazy** / **manual**. | ☐ |
-| 1.3 | §2 Propagate | **`nugit stack propagate --push`** on a small stack; confirm **`layer`** and prefix **`prs`** on each head. | ☐ |
-| 1.4 | §4 Start hub | **`nugit start`** (TTY): **`nugit view`** path, split, shell; **`--shell`** / **`-c`** skip menu. | ☐ |
-| 1.5 | §3 View (remote) | **`nugit view`** on a **public** repo that uses nugit, e.g. **`nugit view --repo jerrying123/test-repo --ref …`**. With and **without** token (rate limits). | ☐ |
-| 1.6 | §3 View (CLI + picker) | Smoke: **`--no-tui`**, **`--file`**, **`--repo`/`--ref`**, **`owner/repo`**, bare **`nugit view`** (TTY picker: **`[c]`** / search). | ☐ |
-| 1.7 | §1 Auth | Fresh machine: **`npm install -g nugit-cli`** (or local **`cli/`**), **`nugit auth login`** only (no **`GITHUB_OAUTH_CLIENT_ID`**). Optional: PAT path still works. | ☐ |
-| 1.8 | §5 Split → init | Split a PR in a repo **without** existing **`.nugit/stack.json`**; confirm **`stack.json`** appears with new PRs after success. | ☐ |
-| 1.9 | Publish | **GitHub Release** → npm via [publish-npm.yml](../.github/workflows/publish-npm.yml); trusted publisher + optional **`NPM_TOKEN`**; prerelease **`--tag next`** if needed. | ☐ |
+| 1.1 | §4 Split | **`nugit split`** end-to-end: clean tree, **same-repo** PR, TUI → branches → push → new PRs. Confirm **no `.nugit` files** are written. Try **`--dry-run`** first. | ☐ |
+| 1.2 | §2 View (remote) | **`nugit --repo jerrying123/test-repo`** on a **public** repo. With and **without** token (rate limits). Confirm stack picker split-pane, Repo Actions page, and inference chains work. | ☐ |
+| 1.3 | §2 View (bare / home) | Bare **`nugit`** (TTY): home screen — `[Enter]` current dir → Repo Actions, `[s]` review hub, `[o]` search, `[q]` quit. Test Backspace at each level. | ☐ |
+| 1.4 | §3 Review | **`nugit --review-hub`** (TTY): hub sort, pick repo → Repo Actions → Review stacks; approve, request changes, browse tab, `K` clone. | ☐ |
+| 1.5 | §1 Auth | Fresh machine: **`npm install -g nugit-cli`** (or local `cli/`), **`nugit auth login`** only (no **`GITHUB_OAUTH_CLIENT_ID`**). Optional: PAT path still works. | ☐ |
+| 1.6 | §5 Scripting | **`nugit --no-tui --repo jerrying123/test-repo`** — confirm plain text stack summary output. **`nugit --no-tui --review-hub`** — confirm repo list output. | ☐ |
+| 1.7 | Publish | **GitHub Release** → npm via [publish-npm.yml](../.github/workflows/publish-npm.yml); prerelease `--tag next` if needed. | ☐ |
 
 ---
 
@@ -82,15 +85,28 @@ Only after Phase 1 is **good enough** for the journeys you care about (or explic
 ## Quick command reference (Phase 1)
 
 ```bash
-# Public read-only view (token optional; low limits if omitted)
-nugit view --repo jerrying123/test-repo --ref demo/todo-2-nicegui
+# Home screen (bare nugit on a TTY)
+nugit
+
+# Jump straight to a repo's Repo Actions page (TTY)
+nugit --repo jerrying123/test-repo
+
+# Non-interactive stack summary (scripting/CI)
+nugit --no-tui --repo jerrying123/test-repo
+
+# Review hub (TTY)
+nugit --review-hub
+
+# Review hub non-interactive list (scripting/CI)
+nugit --no-tui --review-hub
 
 # Split (clone + clean tree + auth)
-nugit split --pr <N>              # or from nugit view: S on a PR
+nugit split --pr <N>              # or from the viewer: S on a PR
 nugit split --pr <N> --dry-run
 
-nugit view --help
+# Auth
 nugit auth login
+nugit auth whoami
 ```
 
 ---

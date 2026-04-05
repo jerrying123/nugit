@@ -1,18 +1,17 @@
 import { describe, it, expect } from "vitest";
 import {
   validateStackDoc,
-  createInitialStackDoc,
-  parseRepoFullName,
-  parseStackAddPrNumbers
+  createInferredStackDoc,
+  parseRepoFullName
 } from "../src/nugit-stack.js";
 
 describe("nugit-stack", () => {
-  it("validates minimal doc", () => {
-    const doc = createInitialStackDoc("o/r", "alice");
+  it("validateStackDoc: accepts inferred doc", () => {
+    const doc = createInferredStackDoc("owner/repo", "alice", [3, 2, 1]);
     expect(() => validateStackDoc(doc)).not.toThrow();
   });
 
-  it("rejects duplicate pr numbers", () => {
+  it("validateStackDoc: rejects duplicate pr numbers", () => {
     const doc = {
       version: 1,
       repo_full_name: "o/r",
@@ -25,18 +24,19 @@ describe("nugit-stack", () => {
     expect(() => validateStackDoc(doc)).toThrow(/duplicate pr_number/);
   });
 
+  it("createInferredStackDoc: bottom-to-top positions", () => {
+    const doc = createInferredStackDoc("acme/app", "bob", [10, 20, 30]);
+    expect(doc.version).toBe(1);
+    expect(doc.repo_full_name).toBe("acme/app");
+    expect(doc.created_by).toBe("bob");
+    expect(doc.inferred).toBe(true);
+    expect(doc.prs.map((p) => p.pr_number)).toEqual([10, 20, 30]);
+    expect(doc.prs.map((p) => p.position)).toEqual([1, 2, 3]);
+  });
+
   it("parseRepoFullName", () => {
     expect(parseRepoFullName("acme/app")).toEqual({ owner: "acme", repo: "app" });
     expect(() => parseRepoFullName("bad")).toThrow();
-  });
-
-  it("parseStackAddPrNumbers: single, multiple, comma, duplicate", () => {
-    expect(parseStackAddPrNumbers(["9"])).toEqual([9]);
-    expect(parseStackAddPrNumbers(["7", "8", "9"])).toEqual([7, 8, 9]);
-    expect(parseStackAddPrNumbers(["7,8", "9"])).toEqual([7, 8, 9]);
-    expect(parseStackAddPrNumbers("12")).toEqual([12]);
-    expect(() => parseStackAddPrNumbers([])).toThrow(/at least one PR/);
-    expect(() => parseStackAddPrNumbers(["1", "1"])).toThrow(/Duplicate PR #1/);
-    expect(() => parseStackAddPrNumbers(["0"])).toThrow(/Invalid PR/);
+    expect(() => parseRepoFullName("too/many/parts")).toThrow();
   });
 });
