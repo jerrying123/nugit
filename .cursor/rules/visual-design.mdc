@@ -1,0 +1,83 @@
+---
+description: Visual design conventions for all Ink TUI components in cli/src/. Apply whenever creating or editing a TUI page, picker, or graph component.
+globs: ["cli/src/**/*.js"]
+alwaysApply: false
+---
+
+# TUI visual design rules
+
+Full specification: [`docs/visual-design.md`](../../docs/visual-design.md). The rules below are the mandatory subset — follow them in every Ink component.
+
+## Text colors (most important)
+
+- Default readable text: **`color: "white"`** — never use `color: "gray"` for content users must read.
+- Cursor / hover state: **`color: "yellow"` or `chalk.yellowBright`**.
+- Currently viewing / selected: **`color: "cyan"`**.
+- Secondary metadata (author, hints, timestamps): **`dimColor: true`** or `chalk.dim()`.
+- Errors: **`color: "red"`**.
+- Page titles: **`color: "cyan" bold: true`**.
+- Hint lines: **`dimColor: true`** on the whole line.
+
+## Interactive list items — bordered boxes
+
+Apply borders to signal selection state. **Do not use background color** (poor terminal support).
+
+```js
+// Cursor (hover): yellow selector box — outermost wrapper
+Box({ borderStyle: "round", borderColor: "yellow", flexDirection: "column" }, content)
+
+// Viewing (open in viewer): cyan indicator box
+Box({ borderStyle: "round", borderColor: "cyan", flexDirection: "column" }, content)
+
+// Both (cursor === viewing): nest cyan inside yellow for concentric inset effect
+Box({ borderStyle: "round", borderColor: "yellow", flexDirection: "column" },
+  Box({ borderStyle: "round", borderColor: "cyan", flexDirection: "column" },
+    content
+  )
+)
+
+// Plain item (neither): no border, white text, dimColor for metadata
+```
+
+Apply the **cyan box first** (inner), then the **yellow box around it** (outer) to get correct nesting.
+
+## Content padding inside cards
+
+Content `Box` inside bordered wrappers: **`paddingX: 1`**. Do not add extra padding on the border boxes themselves — the border characters provide natural inset.
+
+## Graph nodes
+
+| State | Char | Color |
+|-------|------|-------|
+| Cursor stack | `●` | `yellow` |
+| Non-cursor | `○` | dim gray |
+
+## Connecting lines in the graph pane
+
+Between consecutive PR nodes of the same stack: an explicit `│` character at the branch lane column.
+
+```
+ ├─● feat/tip     ← fork row (node at col 3)
+ │ │              ← connecting line (│ at col 3, yellow if selected)
+ │ ● feat/base    ← continuation node (also at col 3)
+```
+
+Use ` │ ` (3-char prefix) for continuation rows so the dot column aligns with the fork row dot column.
+
+## Spacing
+
+- `marginBottom: 1` between list entries / cards.
+- `paddingX: 1` inside card content Box.
+- 2-column gap between graph pane and list pane in split-pane layouts.
+
+## Fallback for narrow terminals
+
+When `stdout.columns < 64` (`SPLIT_MIN_COLS`), omit the graph pane. Full-width card layout still applies the same border conventions.
+
+## What NOT to do
+
+- ❌ `color: "gray"` for readable content (use `white` + `dimColor` instead)
+- ❌ Hardcoded ANSI escape codes outside of `chalk` calls
+- ❌ Extra `paddingX` or `paddingY` on border wrapper boxes
+- ❌ Borders on non-interactive/static text blocks
+- ❌ Using `bold` on anything other than page titles and cursor-state header lines

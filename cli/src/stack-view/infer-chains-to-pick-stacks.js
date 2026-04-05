@@ -56,6 +56,15 @@ export function inferChainsToPickStacks(chains, pulls) {
 
     const hasLineStats = sumAdd > 0 || sumDel > 0;
 
+    // base_ref: the branch that the bottom PR (chain[0]) targets
+    const bottomPr = chain[0];
+    const bottomPull = bottomPr ? byNum.get(bottomPr) : undefined;
+    const bottomBase =
+      bottomPull && bottomPull.base && typeof bottomPull.base === "object"
+        ? /** @type {Record<string, unknown>} */ (bottomPull.base)
+        : {};
+    const base_ref = typeof bottomBase.ref === "string" ? bottomBase.ref : "";
+
     return {
       tip_pr_number: tipPr,
       tip_head_branch: tipHead,
@@ -64,6 +73,7 @@ export function inferChainsToPickStacks(chains, pulls) {
       prs: prRows,
       tip_updated_at,
       inferChainIndex,
+      base_ref,
       ...(hasLineStats ? { inferDiffAdd: sumAdd, inferDiffDel: sumDel } : {})
     };
   });

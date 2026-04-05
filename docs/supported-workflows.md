@@ -10,7 +10,7 @@
 
 - **CLI-only.** No `docker-compose`, no bundled HTTP API or web UI in this monorepo.
 - **GitHub REST** (`api.github.com` by default; **`GITHUB_API_URL`** for GitHub Enterprise Server).
-- **Local-first stack file:** **`.nugit/stack.json`** is the source of truth in a clone; **`nugit stack propagate`** keeps stacked heads self-describing.
+- **Inference-first.** Stacks are discovered from open PR chains (base/head links) — no `.nugit/stack.json` files are read or written. Any PR whose base branch equals another PR's head branch is treated as stacked.
 
 ---
 
@@ -29,53 +29,65 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 
 ## User journeys we support
 
-### 1. Sign in and configure CLI
+### 1. Sign in
 
-- **`nugit auth login`** (no env required for default app).
-- **`nugit config init`** where applicable (e.g. shell / start hub).
-- **`nugit env`** for exporting config-derived env in shells.
+- **`nugit auth login`** (no env required for default app) — device flow, opens browser, saves token.
+- **`nugit auth pat --token <token>`** — validate and use a PAT.
+- **`nugit auth whoami`** — check which account a saved token belongs to.
 
-### 2. Create and maintain a stack in a clone
+### 2. Browse and act on a stack from the terminal
 
-- **`nugit init`** → **`nugit prs list`** / **`nugit prs create`** → **`nugit stack add`** → **`nugit stack propagate`** (with **`--push`** when publishing metadata to branches).
-- **`nugit stack show`**, **`fetch`**, **`enrich`**, **`comment`**, **`reply`**, **`comments`**, **`link`**, **`review`** subcommands as documented in **`nugit stack --help`** and **`docs/nugit-format.md`**.
+**Entry points:**
 
-### 3. Browse and act on a stack from the terminal (`nugit view`)
+| Command / invocation | What happens |
+|---|---|
+| **`nugit`** (bare, TTY) | Home screen: `Enter` = current dir, `[s]` = review hub, `[o]` = search a remote repo, `[q]` quit. |
+| **`nugit --repo owner/repo`** | Skip home screen; open that repo's **Repo Actions** page directly. |
+| **`nugit --no-tui --repo owner/repo`** | Non-interactive stack summary to stdout (CI/script use). |
+| **`nugit --review-hub`** | Jump straight to the review hub screen (TTY). |
+| **`nugit --no-tui --review-hub`** | Print sorted repo list to stdout (scripting). |
 
-- **Local:** repo with **`.nugit/stack.json`** — **`nugit view`** loads it.
-- **Remote by coordinates:** **`nugit view owner/repo`** with optional **`ref`**; if **`ref`** is omitted, use GitHub’s **default branch**.
-- **Flags:** **`--repo`**, **`--ref`**, **`--file`**, **`--no-tui`** (script/CI friendly).
-- **TTY, no local stack, no args:** **Ink picker** — current directory’s **github.com** remote (**`[c]`**), **repository search**, pick repo; then open viewer (default branch resolved via API).
-- **From viewer:** keys documented in **`docs/stack-view.md`** (e.g. **`S`** → split selected PR).
+**Navigation:** the TUI uses a **back-stack**. `Backspace` anywhere returns to the immediately previous page (`home → repo_actions → viewer` etc.). `[q]` exits the current screen (at the home screen it quits the app).
 
-### 4. Entry hub (`nugit start`)
+**Repo Actions page:** after any repo is selected (from current dir, hub, or search), a **Repo Actions** page appears with two choices:
+- **Review stacks** — stack picker + viewer (existing flow).
+- **Branches / PRs** — list local and remote branches with push/create-PR actions.
 
-- **TTY:** menu oriented toward **`nugit view`** (repo discovery / search), **split a PR**, and **shell** (where **`nugit config init`** has been run).
-- **Non-TTY / flags:** **`--shell`**, **`-c`** — skip menu as today.
+**Discovery is inference-only:** open PRs in the repo are grouped into linear chains when one PR's `base.ref` equals another's `head.ref` (same-repo heads only; fork heads skipped in v1). The TTY shows a **stack picker** when multiple chains are found. The stack picker now uses a **split-pane layout** — git-style railroad graph on the left, compact stack list on the right; hovering a stack highlights its branch chain in the graph.
 
-### 5. Split one PR into layered PRs (`nugit split`)
+**Single-PR stacks:** a stack with exactly one PR opens the shell viewer with the PR immediately active (no ladder navigation needed); approve/review keys work immediately.
+
+**From the viewer**, keys documented in [stack-view.md](./stack-view.md) apply (e.g. `S` → split the selected PR).
+
+### 3. Review inbox
+
+- **Requires a token** (`nugit auth login` or `NUGIT_USER_TOKEN` / PAT) with access to repos you review.
+- **Entry:** `[s]` from the home screen (or `nugit --review-hub`).
+- **Hub:** lists repos accessible to your token, grouped by organization vs user owner; repos with open PRs requesting your review are sorted to the top (via GitHub search).
+- **Back-stack:** picking a repo → Repo Actions page → Review stacks path (same viewer as the `[Enter]` / `[o]` path, with `shellMode: true` and your `viewerLogin` for review features).
+- **Viewer:** stale-approval detection, approve / request-changes, browse tab (git tree + file preview), and `--auto-apply` with `~/.config/nugit/review-autoapprove.json` (via `nugit --no-tui --review-hub --auto-apply`).
+
+### 3b. Branches / PRs
+
+- Accessible from **Repo Actions** after selecting any repo.
+- **Local + remote fusion:** lists local branches (when the current directory's remote matches the chosen repo) and remote branches from GitHub. Branches present in both are merged by name; ahead/behind computed via `git rev-list`.
+- **Actions:**
+  - `[p]` push local branch to `origin` (when local is ahead or local-only).
+  - `[Enter]` / `[c]` create PR — tries `gh pr create` when `gh` is on PATH; falls back to opening the GitHub compare URL in the browser.
+  - `[o]` open compare URL in the browser directly.
+- **No local clone:** when the current directory does not match the chosen repo, only remote branches are shown and push is unavailable.
+
+### 4. Split one PR into layered PRs (`nugit split`)
 
 - **Same-repo PR** in a clean working tree (current supported v1; fork workflows not primary).
-- **TUI** assigns files to layers → materialize branches, push, open/update GitHub PRs.
-- If **`.nugit/stack.json`** was **missing**, **create** it after a successful split with the **new** PRs (stack initialized from split outcome).
+- **TUI** assigns files to layers → materializes branches, pushes, opens/updates GitHub PRs.
 - **`--dry-run`** for local-only validation.
+- **No `.nugit` files created or required** — after a split the viewer refreshes from GitHub inference.
 
-### 6. Discover stacks across open PRs (review / triage)
+### 5. Scripting and CI
 
-- **`nugit stack list`**, **`nugit stack index`**, **`nugit stack graph`** with **`stackDiscovery`** modes in user config (**`docs/nugit-format.md`**).
-- **`--live`** / index + history where implemented.
-
-### 7. Scripting and CI
-
-- Commands that expose **`--json`** for machine-readable output.
+- Commands that expose **`--no-tui`** or **`--json`** for machine-readable output.
 - **`nugit view --no-tui`** for non-interactive summary where supported.
-
-### 8. Review inbox and inferred stacks (`nugit review`)
-
-- **Requires a token** (**`nugit auth login`** or **`NUGIT_USER_TOKEN`** / PAT) with access to repos you review and permission to use **issue search** for `review-requested:` (classic **`repo`** scope covers private search; see **`docs/github-app-and-test-repo.md`**).
-- **Hub:** lists **`/user/repos`** (paginated), grouped by **organization vs user** owner; repos with **open PRs that request you as reviewer** are sorted to the top (via GitHub search).
-- **Stacks without `.nugit`:** open PRs in the chosen repo are grouped into **linear chains** when **`base.ref`** of one PR equals **`head.ref`** of another (same-repo heads only; fork heads skipped in v1).
-- **Viewer:** reuses the stack TUI with **full review pagination**, **stale-approval** detection (your **`APPROVE`** on an older **`commit_id`** vs current head), **compare**-based **merge-only vs risky** hint, **`a`** approve / **`e`** request changes, **`browse`** tab (git **tree** + file preview at head SHA, **`K`** shallow clone to tmp), and optional **`--auto-apply`** plus **`~/.config/nugit/review-autoapprove.json`** for conservative auto-re-approve (see **`docs/stack-view.md`**).
 
 ---
 
@@ -85,14 +97,18 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 |------|--------|
 | VS Code / Chrome / Next.js / FastAPI stacks | Removed from this monorepo; not shipped here. |
 | Bundled Redis / compose stacks | Not part of the CLI product. |
-| **`nugit stack view`** | Removed; use **`nugit view`** only. |
+| **`nugit stack view`** | Removed; bare `nugit` (TTY) is the entry hub. |
+| **`nugit view`** / **`nugit review`** subcommands | Removed; use **`nugit`** (bare) or **`nugit --repo`** / **`nugit --review-hub`** flags instead. |
+| **`.nugit/stack.json`** / **`stack propagate`** / **`stack add`** | Removed. Discovery is inference-only from open PRs. |
+| **`nugit init`** / **`nugit prs`** / **`nugit stack *`** | All removed. |
+| **`nugit start`** | Removed; bare `nugit` on a TTY is the new entry hub. |
 
 ---
 
 ## Supported-but-secondary / caveats
 
 - **Fork-based split** or multi-remote flows: **not** the primary documented path; same-repo split is the default story.
-- **`nugit review` stack inference** may mis-order or split chains if branch naming diverges from strict stacking; prefer **`.nugit/stack.json`** when you rely on metadata.
+- **Inference limitations:** stacks are derived from open PR base/head links. Ambiguous branching (multiple PRs sharing a base), renamed branches, or very large repos with many open PRs may produce unexpected groups. There is no metadata override.
 - **GitHub Enterprise:** supported via **`GITHUB_API_URL`**; OAuth app registration may differ from github.com — **`GITHUB_OAUTH_CLIENT_ID`** override when needed.
 
 ---
@@ -103,7 +119,7 @@ Any **new user-visible capability** should follow this, in addition to code and 
 
 1. **This file** — Describe the feature under the right **user journey** (add bullets or a short subsection). If it changes boundaries, update **Out of scope** or **Caveats**.
 2. **[NEXT-STEPS.md](./NEXT-STEPS.md)** — Add a **manual verification** row (Phase 1 or **In-flight features**). **Every new feature is manually tested** before treating it as shipped; the checklist is the record.
-3. **Stack diffs / multi-PR stacks** — If the feature creates or depends on a **stack-shaped diff** on GitHub (stacked PRs, `.nugit/stack.json` on heads, split output, etc.), document an **easy replay** on the public sandbox **[jerrying123/test-repo](https://github.com/jerrying123/test-repo)** (or your fork): concrete **`nugit view --repo … --ref …`**, branch names, or PR links. Update that repo’s **README** (or a linked section) when maintainers need new branches/PRs to demo the feature.
+3. **Stack diffs / multi-PR stacks** — If the feature is visible as stacked PRs on GitHub (split output, viewer stack), document an **easy replay** on the public sandbox **[jerrying123/test-repo](https://github.com/jerrying123/test-repo)** (or your fork): concrete **`nugit view --repo owner/repo`** call or PR numbers, and update that repo's README (or a linked doc) so reviewers can reproduce in one step.
 
 ---
 
@@ -115,4 +131,4 @@ Any **new user-visible capability** should follow this, in addition to code and 
 
 ---
 
-*Maintainers: keep in sync with the root **README.md** quick start and **docs/stack-view.md** / **docs/nugit-format.md**.*
+*Maintainers: keep in sync with the root **README.md** quick start and **docs/stack-view.md**.*

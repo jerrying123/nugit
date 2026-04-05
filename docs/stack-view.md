@@ -8,7 +8,7 @@ There is **no** `nugit stack view` subcommand — use **`nugit view`** only.
 
 Use **`nugit review`** to open the **review hub**: repositories your token can see (**`/user/repos`**), grouped by owner, with repos that have **open PRs requesting you** sorted to the top (via GitHub search).
 
-- Pick a repo → the CLI enters the **same discovery + stack picker flow** as **`nugit view`**: it scans for `.nugit/stack.json` on open PRs, merges inferred chains, and shows the **open / merged** tabbed stack picker. After picking a stack, you land in the full **shell** TUI.
+- Pick a repo → the CLI enters the **same discovery + stack picker flow** as **`nugit view`**: it infers PR chains from open pulls (same-repo base/head links) and shows the **open / merged** tabbed stack picker. After picking a stack, you land in the full **shell** TUI.
 - **Backspace** from the stack picker (or **Esc** / **`q`**) returns to the **review hub** repo list. From the viewer, **Backspace** twice reaches the stack picker, then Backspace again goes back to the hub.
 - **Auth required** (OAuth saved token or **`NUGIT_USER_TOKEN`** / PAT). Search + private repos need appropriate scopes — see **PAT permissions** below.
 - **`nugit review --no-tui`** prints the sorted repo list (pending review counts).
@@ -54,19 +54,15 @@ On the **browse** tab, **`K`** runs **`git clone --depth 1 --branch <head>`** in
 # Preferred sign-in (bundled OAuth App — no env required)
 nugit auth login
 
+# Home hub (TTY): [Enter] current dir | [s] review hub | [o] search | [q] quit
+nugit
+
 # Review hub (TTY) or repo list (--no-tui)
 nugit review
 nugit review --no-tui
 nugit review --auto-apply
 
-# From a repo with .nugit/stack.json (prefix files auto-expand via layer.tip when possible)
-nugit view
-
-# TTY with no local stack: search GitHub or [c] open this directory’s github.com remote
-nugit view
-# If .nugit/stack.json is missing on the default branch but you’re signed in, open PRs are used to infer a stack (same logic as nugit review).
-
-# Positional args: ref defaults to the repo’s GitHub default branch
+# View a repo — stacks inferred from open PRs (no .nugit files needed)
 nugit view owner/repo
 nugit view owner/repo my-feature-branch
 
@@ -74,15 +70,12 @@ nugit view owner/repo my-feature-branch
 nugit view --repo owner/repo --ref my-branch
 
 # Static output (CI / scripts)
-nugit view --no-tui
-
-# Arbitrary stack.json path
-nugit view --file /path/to/stack.json
+nugit view --no-tui --repo owner/repo
 ```
 
 The top bar shows a **spinner** and **local time** on the right. **`nugit view`** uses the **alternate screen** when stdin/stdout are TTYs (clearer fullscreen). Set **`NUGIT_NO_FULLSCREEN=1`** if your terminal misbehaves.
 
-**Repo picker (TTY):** on the home screen, **`Enter`** / **Space** / **`c`** chooses **this directory’s** GitHub remote. On search **results**, **`1`–`9`** opens that hit when visible. If **`.nugit/stack.json`** is missing on the default branch, the next screen is the same **Choose stack to view** Ink picker used for multi-`stack.json` repos (overview, per-stack branch graph, line totals when GitHub provides them). **`Backspace`** there returns to the **repo picker**; **`q`** still picks the fallback (largest inferred group), same as before. From the **stack viewer**, **Backspace** back to that picker and **Backspace** again also returns to the **repo picker** (repo-picker flow only). Screen transitions clear **stdout** before each Ink mount so the shell UI does not leave ghost lines over the picker.
+**Home screen (TTY):** bare `nugit` shows: `Enter` = current directory's GitHub remote, `[s]` = review hub, `[o]` = remote repo search, `[q]` = quit. **Stack picker:** after picking a repo, if multiple stacked chains are found (inferred from open PR base/head links) the CLI shows an **open / merged** tabbed stack picker (overview, per-stack branch graph, line totals). Screen transitions clear **stdout** before each Ink mount so the shell UI does not leave ghost lines over the picker.
 
 **TUI screen map:** see **[view-tui-flow.md](./view-tui-flow.md)** (mermaid diagram).
 
@@ -92,7 +85,7 @@ With a TTY, **`nugit view`** fills the **alternate screen** (see above). Loading
 
 **Layout:** **Left sidebar** — repo, counts, PR **stack** list with **green `+` / red `-` line counts** per PR, then the **ladder** viewport. Below that, a compact **Branch** ASCII graph (tip→base) with the **focused PR** marked in **yellow**; it updates when you change PR. While **picking a PR** (after **Backspace** from Tree), the ladder row **blinks** (faster pulse) until you **Enter** / **Space** to confirm; then the highlight is **solid**. **Hints** sit on a **full-width** strip at the **bottom** of the screen (cyan). **Main panel** — one full-height workspace; **no duplicate PR list** in the main area.
 
-**Multiple stacks:** when more than one stack exists for the repo, the TTY shows a **stack picker** first (or after **Backspace** from the PR ladder). The list includes up to **10** stacks ordered by **most recently updated** on GitHub, a compact **overview** row of tip PRs, and per stack the same **vertical Branch graph** (tip→base, `│` / `└─`, filled node on the tip) as the shell sidebar. **Yellow** rounded border = **cursor** (j/k / Enter). The stack you **already have open** is marked in **cyan** (`● Open in viewer`, cyan nodes in the overview, and a non-muted branch graph even when the cursor is on another stack). **Other** stacks stay dimmed. If you opened the viewer with an explicit **ref** or via the **repo picker**, the CLI still loads the multi-stack list from **`.nugit/stack-index.json`** or a **GitHub scan** (when signed in) so **Backspace** can return here. From the shell viewer, **Backspace** from **Tree** focuses the PR ladder; **Backspace** again returns to the **stack picker** (with **stdout** cleared so the picker matches a fresh screen). **`Esc`** / **`Tab`** from the ladder only **cancel** PR pick (they do not reopen the stack picker).
+**Multiple stacks:** when more than one stack exists for the repo, the TTY shows a **stack picker** first (or after **Backspace** from the PR ladder). The list includes up to **10** stacks ordered by **most recently updated** on GitHub, a compact **overview** row of tip PRs, and per stack the same **vertical Branch graph** (tip→base, `│` / `└─`, filled node on the tip) as the shell sidebar. **Yellow** rounded border = **cursor** (j/k / Enter). The stack you **already have open** is marked in **cyan** (`● Open in viewer`, cyan nodes in the overview, and a non-muted branch graph even when the cursor is on another stack). **Other** stacks stay dimmed. If you opened the viewer with an explicit **ref** or via the **repo picker**, the CLI still loads the multi-stack list from a **GitHub inference scan** (when signed in) so **Backspace** can return here. From the shell viewer, **Backspace** from **Tree** focuses the PR ladder; **Backspace** again returns to the **stack picker** (with **stdout** cleared so the picker matches a fresh screen). **`Esc`** / **`Tab`** from the ladder only **cancel** PR pick (they do not reopen the stack picker).
 
 **Main panel tabs** (cycle with **`Tab`**; default is **Tree**):
 

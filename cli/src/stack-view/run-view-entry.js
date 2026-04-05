@@ -1,5 +1,4 @@
-import fs from "fs";
-import { findGitRoot, stackJsonPath } from "../nugit-stack.js";
+import { findGitRoot } from "../nugit-stack.js";
 import { runStackViewCommand } from "./run-stack-view.js";
 import { runRepoPickerFlow } from "./view-repo-picker-ink.js";
 import { RepoPickerBackError } from "./repo-picker-back.js";
@@ -25,7 +24,7 @@ async function withViewFullscreen(noTui, fn) {
 }
 
 /**
- * Resolve CLI args and open the stack viewer (local file, remote repo, or picker TUI).
+ * Resolve CLI args and open the stack viewer (remote repo by coords, repo picker, or current dir inference).
  * @param {string | undefined} repoPos
  * @param {string | undefined} refPos
  * @param {{ noTui?: boolean, repo?: string, ref?: string, file?: string, reviewAutoapply?: boolean }} opts
@@ -56,32 +55,33 @@ export async function runNugitViewEntry(repoPos, refPos, opts) {
       return;
     }
 
+    // Non-TTY with no explicit repo: infer from git remote
     const root = findGitRoot();
-    if (root && fs.existsSync(stackJsonPath(root))) {
+    let inferredRepo = null;
+    if (root) {
+      try { inferredRepo = getRepoFullNameFromGitRoot(root); } catch { inferredRepo = null; }
+    }
+    if (inferredRepo) {
       await withViewFullscreen(!!opts.noTui, () =>
-        runStackViewCommand({ noTui: opts.noTui, reviewAutoapply: opts.reviewAutoapply })
+        runStackViewCommand({ repo: inferredRepo, noTui: opts.noTui, reviewAutoapply: opts.reviewAutoapply })
       );
       return;
     }
 
     throw new Error(
-      "nugit view: pass owner/repo and optional ref, use --file, run inside a repo with .nugit/stack.json, or use a TTY for the repo picker. " +
+      "nugit view: pass owner/repo and optional ref, or run inside a git clone with a github.com remote. " +
         "Sign in with `nugit auth login` or set NUGIT_USER_TOKEN when GitHub returns 401."
     );
   }
 
-  /** @type {string | null} */
+  // TTY: use the repo picker flow (or jump straight to current dir)
   let autoRepo = null;
   if (explicitRepo) {
     autoRepo = explicitRepo;
   } else {
     const root = findGitRoot();
     if (root) {
-      try {
-        autoRepo = getRepoFullNameFromGitRoot(root);
-      } catch {
-        autoRepo = null;
-      }
+      try { autoRepo = getRepoFullNameFromGitRoot(root); } catch { autoRepo = null; }
     }
   }
 
@@ -93,9 +93,7 @@ export async function runNugitViewEntry(repoPos, refPos, opts) {
         useRepo = autoRepo;
       } else {
         const picked = await runRepoPickerFlow();
-        if (!picked) {
-          return;
-        }
+        if (!picked) return;
         useRepo = picked.repo;
       }
       firstRun = false;
@@ -109,9 +107,7 @@ export async function runNugitViewEntry(repoPos, refPos, opts) {
         });
         break;
       } catch (e) {
-        if (e instanceof RepoPickerBackError) {
-          continue;
-        }
+        if (e instanceof RepoPickerBackError) continue;
         throw e;
       }
     }

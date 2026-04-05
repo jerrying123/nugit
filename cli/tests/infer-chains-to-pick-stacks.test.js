@@ -40,4 +40,30 @@ describe("inferChainsToPickStacks", () => {
     expect(stacks[0].tip_pr_number).toBe(12);
     expect(stacks[0].tip_head_branch).toBe("t12");
   });
+
+  it("captures base_ref from bottom PR's base.ref", () => {
+    const bottomPull = {
+      number: 20,
+      head: { ref: "feat/a" },
+      base: { ref: "v2-dev" },
+      additions: 3,
+      deletions: 0,
+      updated_at: "2020-01-01T00:00:00Z",
+      title: "PR 20",
+      user: { login: "bob" }
+    };
+    const tipPull = {
+      number: 21,
+      head: { ref: "feat/b" },
+      base: { ref: "feat/a" },
+      additions: 1,
+      deletions: 0,
+      updated_at: "2020-01-02T00:00:00Z",
+      title: "PR 21",
+      user: { login: "bob" }
+    };
+    const stacks = inferChainsToPickStacks([[20, 21]], [bottomPull, tipPull]);
+    expect(stacks[0].base_ref).toBe("v2-dev");
+    expect(stacks[0].tip_pr_number).toBe(21);
+  });
 });
