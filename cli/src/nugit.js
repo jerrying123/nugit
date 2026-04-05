@@ -396,6 +396,22 @@ program
   });
 
 program
+  .command("review")
+  .description(
+    "Review hub: repos you can access (OAuth or PAT), pending review requests first; open inferred PR stacks in the TUI. See docs/stack-view.md."
+  )
+  .option("--no-tui", "Print repo list (sorted by pending reviews) instead of Ink picker", false)
+  .option(
+    "--auto-apply",
+    "After loading a stack, auto-approve allowlisted PRs when stale approval + merge-only delta (review-autoapprove.json)",
+    false
+  )
+  .action(async (opts) => {
+    const { runReviewHub } = await import("./review-hub/run-review-hub.js");
+    await runReviewHub({ noTui: opts.noTui, autoApply: opts.autoApply });
+  });
+
+program
   .command("env")
   .description(
     "Print export lines from saved config — bash/zsh: eval \"$(nugit env)\""

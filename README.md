@@ -15,7 +15,7 @@ The **VS Code extension**, **FastAPI backend**, **Chrome extension**, and **Next
 | `docs/nugit-format.md` | `.nugit/stack.json` schema |
 | `docs/supported-workflows.md` | **Product scope:** supported CLI journeys, auth, out-of-scope (default context for agents) |
 | `docs/NEXT-STEPS.md` | **Tracker:** verify → prune → release (ordered checklist) |
-| `docs/stack-view.md` | **`nugit view`** TUI + auth (`nugit auth login` / PAT) |
+| `docs/stack-view.md` | **`nugit view`** / **`nugit review`** TUI + auth + browse tab |
 | `docs/github-app-and-test-repo.md` | Auth (`nugit auth login`, PAT), [example sandbox repo](https://github.com/jerrying123/test-repo) |
 | `scripts/nugit` | PATH wrapper to run the CLI |
 
@@ -41,6 +41,7 @@ nugit stack propagate --push
 nugit view                        # local stack, or TTY picker (search / current dir’s remote)
 nugit view owner/repo             # ref = GitHub default branch if omitted
 nugit view --repo owner/repo --ref tip-branch   # public repo: reads work without a token (low rate limits)
+nugit review                      # repos (pending reviews first) → inferred PR stacks → same TUI (token required)
 nugit split --pr 42               # TUI: layers → branches + PRs; creates .nugit if missing
 ```
 

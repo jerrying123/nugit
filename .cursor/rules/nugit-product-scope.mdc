@@ -7,8 +7,17 @@ alwaysApply: true
 
 When working in this repository:
 
-1. **Product scope** — Treat `docs/supported-workflows.md` as the source of truth for **what flows and commands are supported**, what is out of scope, and auth expectations (CLI-only, `nugit view`, `nugit start`, `nugit split`, stack file workflow).
+1. **Product scope** — Treat `docs/supported-workflows.md` as the source of truth for **what flows and commands are supported**, what is out of scope, and auth expectations (CLI-only, `nugit view`, `nugit review`, `nugit start`, `nugit split`, stack file workflow).
 
 2. **Maintainer queue** — Use `docs/NEXT-STEPS.md` for **what to do next**: manual verification order, pruning gates, and release tasks. Prefer aligning implementation and docs with those steps rather than expanding scope unless the user asks.
 
 3. **Do not** reintroduce removed surfaces (e.g. `nugit stack view`, docker-compose as a product requirement) without an explicit user decision and an update to `docs/supported-workflows.md`.
+
+## New feature requests (required follow-through)
+
+When the user asks for a **new feature** or a **user-visible behavior change** (not a trivial bugfix):
+
+1. **`docs/supported-workflows.md`** — Add or extend the relevant **user journey** (and out-of-scope / caveats if needed) so the feature is part of the committed product story.
+2. **`docs/NEXT-STEPS.md`** — Add a **Phase 1** row (or a row under **In-flight features**) describing **manual verification** steps for that feature. **Automated tests are not enough** — every new feature needs an explicit **manual test** step tracked here until the maintainer marks it done.
+3. **Manual testing** — Assume **no feature is “done”** until manual verification is documented and checked off (or explicitly deferred with a note in NEXT-STEPS).
+4. **Stack diffs / stacked PRs / `stack.json` on branches** — If the feature affects how stacks are built, split, propagated, or shown as a **stack on GitHub**, also document a **simple way to see it on [jerrying123/test-repo](https://github.com/jerrying123/test-repo)** (or the canonical sandbox fork): e.g. **branch names**, a copy-pastable **`nugit view --repo owner/repo --ref …`**, or **PR numbers**, and if needed a short addition to that repo’s **README** (or a linked doc) so reviewers can open the same stack in one step. If test-repo cannot show it yet, add a NEXT-STEPS item to **publish branches/PRs** that demonstrate the feature.

@@ -39,7 +39,7 @@ export function SplitInkApp({ files, exitPayload }) {
       exit();
       return;
     }
-    if (input === "c") {
+    if (input === "c" || key.return || input === " ") {
       exitPayload.next = {
         type: "confirm",
         layerCount,
@@ -82,7 +82,7 @@ export function SplitInkApp({ files, exitPayload }) {
     React.createElement(
       Text,
       { dimColor: true },
-      `Layers: ${layerCount}  (+/-)  |  assign file to layer 0–${layerCount - 1} (digit)  |  c confirm  |  q cancel`
+      `Layers: ${layerCount}  (+/-)  |  assign file to layer 0–${layerCount - 1} (digit)  |  c / Enter / Space confirm  |  q cancel`
     ),
     React.createElement(Text, { marginTop: 1 }, chalk.bold("Files:")),
     ...files.slice(0, 18).map((f, i) =>

@@ -161,11 +161,65 @@ export async function githubCreatePullRequest(owner, repo, fields) {
 /**
  * @param {number} page
  */
-export async function githubListUserRepos(page = 1) {
+/**
+ * @param {number} [page]
+ * @param {number} [perPage] max 100
+ */
+export async function githubListUserRepos(page = 1, perPage = 100) {
+  const pp = Math.min(100, Math.max(1, perPage));
+  const p = Math.max(1, page);
   return githubRestJson(
     "GET",
-    `/user/repos?page=${encodeURIComponent(String(page))}&per_page=30`
+    `/user/repos?page=${encodeURIComponent(String(p))}&per_page=${encodeURIComponent(String(pp))}&sort=full_name`
   );
+}
+
+/**
+ * @returns {Promise<unknown[]>}
+ */
+export async function githubListAllUserRepos() {
+  /** @type {unknown[]} */
+  const all = [];
+  let page = 1;
+  for (;;) {
+    const chunk = await githubListUserRepos(page, 100);
+    if (!Array.isArray(chunk) || chunk.length === 0) {
+      break;
+    }
+    all.push(...chunk);
+    if (chunk.length < 100) {
+      break;
+    }
+    page += 1;
+  }
+  return all;
+}
+
+/**
+ * @param {string} owner
+ * @param {string} repo
+ * @param {string} base
+ * @param {string} head
+ */
+export async function githubCompareRefs(owner, repo, base, head) {
+  const o = encodeURIComponent(owner);
+  const r = encodeURIComponent(repo);
+  const bh = `${base}...${head}`;
+  return githubRestJson("GET", `/repos/${o}/${r}/compare/${encodeURIComponent(bh)}`);
+}
+
+/**
+ * @param {string} owner
+ * @param {string} repo
+ * @param {string} treeSha commit or tree sha
+ * @param {boolean} [recursive]
+ */
+export async function githubGetGitTree(owner, repo, treeSha, recursive = false) {
+  const o = encodeURIComponent(owner);
+  const r = encodeURIComponent(repo);
+  const sha = encodeURIComponent(treeSha);
+  const q = recursive ? "?recursive=1" : "";
+  return githubRestJson("GET", `/repos/${o}/${r}/git/trees/${sha}${q}`);
 }
 
 /**
@@ -218,6 +272,29 @@ export async function githubListOpenPulls(owner, repo, page = 1, perPage = 30) {
     "GET",
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=open&page=${p}&per_page=${pp}`
   );
+}
+
+/**
+ * @param {string} owner
+ * @param {string} repo
+ * @returns {Promise<unknown[]>}
+ */
+export async function githubListAllOpenPulls(owner, repo) {
+  /** @type {unknown[]} */
+  const all = [];
+  let page = 1;
+  for (;;) {
+    const chunk = await githubListOpenPulls(owner, repo, page, 100);
+    if (!Array.isArray(chunk) || chunk.length === 0) {
+      break;
+    }
+    all.push(...chunk);
+    if (chunk.length < 100) {
+      break;
+    }
+    page += 1;
+  }
+  return all;
 }
 
 /**

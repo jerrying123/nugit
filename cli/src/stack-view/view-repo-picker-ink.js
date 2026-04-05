@@ -1,9 +1,11 @@
-import React, { useState } from "react";
-import { Box, Text, useApp, useInput, render } from "ink";
+import React, { useEffect, useRef, useState } from "react";
+import { Box, Text, useApp, useInput, render, useStdout } from "ink";
 import chalk from "chalk";
+import { parseSgrMouse, enableSgrMouse, disableSgrMouse, isWheelUp, isWheelDown } from "./sgr-mouse.js";
 import { getRepoMetadata, searchRepositories } from "../api-client.js";
 import { getRepoFullNameFromGitRoot } from "../git-info.js";
 import { findGitRoot, parseRepoFullName } from "../nugit-stack.js";
+import { clearInkScreen } from "./terminal-fullscreen.js";
 
 /**
  * @typedef {{ repo: string, ref: string }} PickedRepoRef
@@ -13,14 +15,23 @@ import { findGitRoot, parseRepoFullName } from "../nugit-stack.js";
  * Ink TUI: pick owner/repo; ref is the GitHub default branch unless you use CLI args.
  * @returns {Promise<PickedRepoRef>}
  */
-export async function renderViewRepoPicker() {
+/**
+ * @returns {Promise<PickedRepoRef | null>}
+ */
+export async function runRepoPickerFlow() {
   const exitPayload = /** @type {{ result: PickedRepoRef | null }} */ ({ result: null });
+  clearInkScreen();
   const { waitUntilExit } = render(React.createElement(ViewRepoPickerApp, { exitPayload }));
   await waitUntilExit();
-  if (!exitPayload.result) {
+  return exitPayload.result;
+}
+
+export async function renderViewRepoPicker() {
+  const r = await runRepoPickerFlow();
+  if (!r) {
     throw new Error("Cancelled.");
   }
-  return exitPayload.result;
+  return r;
 }
 
 /**
@@ -28,6 +39,17 @@ export async function renderViewRepoPicker() {
  */
 function ViewRepoPickerApp({ exitPayload }) {
   const { exit } = useApp();
+  const { stdout } = useStdout();
+  /** @type {React.MutableRefObject<{ firstHitRow: number, viewStart: number, windowLen: number } | null>} */
+  const resultsLayoutRef = useRef(null);
+  /** @type {React.MutableRefObject<{ t: number, idx: number } | null>} */
+  const lastResultsClickRef = useRef(null);
+
+  useEffect(() => {
+    enableSgrMouse(stdout);
+    return () => disableSgrMouse(stdout);
+  }, [stdout]);
+
   const root = findGitRoot();
   let cwdRepo = null;
   if (root) {
@@ -66,6 +88,46 @@ function ViewRepoPickerApp({ exitPayload }) {
 
   useInput((input, key) => {
     if (loading) return;
+
+    const mouse = parseSgrMouse(input);
+    if (mouse && step === "results" && hits.length) {
+      const L = resultsLayoutRef.current;
+      if (!L) {
+        return;
+      }
+      const { row, col, button, release } = mouse;
+      if (col < 2) {
+        return;
+      }
+      if (isWheelUp(button) || isWheelDown(button)) {
+        if (isWheelDown(button)) {
+          setCursor((c) => Math.min(c + 1, Math.max(0, hits.length - 1)));
+        } else {
+          setCursor((c) => Math.max(c - 1, 0));
+        }
+        return;
+      }
+      if (release) {
+        return;
+      }
+      const local = row - L.firstHitRow;
+      if (local >= 0 && local < L.windowLen) {
+        const i = L.viewStart + local;
+        setCursor(i);
+        const hit = hits[i];
+        if (hit) {
+          const now = Date.now();
+          const prev = lastResultsClickRef.current;
+          const dbl = prev && prev.idx === i && now - prev.t < 480;
+          lastResultsClickRef.current = { t: now, idx: i };
+          if (dbl) {
+            void finishWith(hit.full_name);
+          }
+        }
+      }
+      return;
+    }
+
     if (key.escape || input === "q") {
       exitPayload.result = null;
       exit();
@@ -73,7 +135,14 @@ function ViewRepoPickerApp({ exitPayload }) {
     }
 
     if (step === "home") {
-      if (input === "c" && cwdRepo) {
+      const homeBack =
+        key.backspace || key.delete || input === "\x7f" || input === "\b";
+      if (homeBack) {
+        exitPayload.result = null;
+        exit();
+        return;
+      }
+      if (key.return && cwdRepo) {
         void finishWith(cwdRepo);
         return;
       }
@@ -129,6 +198,13 @@ function ViewRepoPickerApp({ exitPayload }) {
     }
 
     if (step === "results") {
+      if (/^[1-9]$/.test(input) && hits.length) {
+        const n = Number.parseInt(input, 10) - 1;
+        if (n < hits.length) {
+          void finishWith(hits[n].full_name);
+        }
+        return;
+      }
       if (input === "j" || key.downArrow) {
         setCursor((c) => Math.min(c + 1, Math.max(0, hits.length - 1)));
         return;
@@ -137,7 +213,7 @@ function ViewRepoPickerApp({ exitPayload }) {
         setCursor((c) => Math.max(c - 1, 0));
         return;
       }
-      if (key.return && currentHit) {
+      if ((key.return || input === " ") && currentHit) {
         void finishWith(currentHit.full_name);
         return;
       }
@@ -154,10 +230,15 @@ function ViewRepoPickerApp({ exitPayload }) {
       { flexDirection: "column", padding: 1 },
       React.createElement(Text, { color: "cyan", bold: true }, "nugit view — choose repository"),
       cwdRepo
-        ? React.createElement(Text, null, chalk.dim("[c] "), `This directory: ${chalk.bold(cwdRepo)}`)
-        : React.createElement(Text, { dimColor: true }, "(no github.com remote here — [c] unavailable)"),
-      React.createElement(Text, null, chalk.dim("[s] or [/] "), "Search GitHub by user, name, or query"),
-      React.createElement(Text, { dimColor: true }, "[q] quit"),
+        ? React.createElement(
+            Text,
+            null,
+            chalk.whiteBright("Enter "),
+            `this directory: ${chalk.bold(cwdRepo)}`
+          )
+        : React.createElement(Text, { dimColor: true }, "(no github.com remote — pick [s] to search)"),
+      React.createElement(Text, null, chalk.gray("[s] or [/] "), "Search GitHub by user, name, or query"),
+      React.createElement(Text, { dimColor: true }, "Backspace or [q] quit"),
       err ? React.createElement(Text, { color: "red" }, err) : null,
       loading ? React.createElement(Text, null, chalk.yellow("Loading…")) : null
     );
@@ -175,18 +256,37 @@ function ViewRepoPickerApp({ exitPayload }) {
     );
   }
 
+  const VIEW = 12;
+  const n = hits.length;
+  const viewStart =
+    n <= VIEW ? 0 : Math.max(0, Math.min(cursor - Math.floor(VIEW / 2), n - VIEW));
+  const windowHits = hits.slice(viewStart, viewStart + VIEW);
+  const firstHitRow = 2 + (n > VIEW ? 1 : 0);
+  resultsLayoutRef.current = { firstHitRow, viewStart, windowLen: windowHits.length };
+
   return React.createElement(
     Box,
     { flexDirection: "column", padding: 1 },
-    React.createElement(Text, { color: "cyan", bold: true }, "Results — j/k · Enter open · b back"),
-    ...hits.slice(0, 14).map((h, i) =>
-      React.createElement(
-        Text,
-        { key: h.full_name },
-        `${i === cursor ? "▶ " : "  "}${h.full_name} ${chalk.dim(h.description || "")}`
-      )
+    React.createElement(
+      Text,
+      { color: "cyan", bold: true },
+      "Results — j/k · 1-9 open · Enter/Space · dbl-click · wheel · b back"
     ),
-    hits.length > 14 ? React.createElement(Text, { dimColor: true }, "…") : null,
+    n > VIEW
+      ? React.createElement(
+          Text,
+          { dimColor: true },
+          `Showing ${viewStart + 1}–${Math.min(viewStart + VIEW, n)} of ${n}`
+        )
+      : null,
+    ...windowHits.map((h, localI) => {
+      const i = viewStart + localI;
+      return React.createElement(
+        Text,
+        { key: `${h.full_name}-${i}` },
+        `${i === cursor ? "▶ " : "  "}${h.full_name} ${chalk.dim(h.description || "")}`
+      );
+    }),
     err && !hits.length ? React.createElement(Text, { color: "yellow" }, err) : null,
     loading ? React.createElement(Text, null, chalk.yellow("Opening…")) : null
   );

@@ -262,6 +262,13 @@ export async function discoverStacksInRepo(owner, repo, opts = {}) {
         ? tipObj.head_branch
         : meta.headRef;
 
+    const tipPull = allPulls.find((pull) => {
+      const p = pull && typeof pull === "object" ? /** @type {Record<string, unknown>} */ (pull) : {};
+      return p.number === tipPr;
+    });
+    const tipPu = tipPull && typeof tipPull === "object" ? /** @type {Record<string, unknown>} */ (tipPull) : {};
+    const tip_updated_at = typeof tipPu.updated_at === "string" ? tipPu.updated_at : "";
+
     stacks.push({
       tip_pr_number: tipPr,
       created_by: String(doc.created_by || ""),
@@ -269,6 +276,7 @@ export async function discoverStacksInRepo(owner, repo, opts = {}) {
       pr_count: prRows.length,
       prs: prRows,
       tip_head_branch: tipHeadBranch,
+      tip_updated_at,
       fetch_command: `nugit stack fetch --repo ${repoFull} --ref ${tipHeadBranch}`,
       view_command: `nugit view --repo ${repoFull} --ref ${tipHeadBranch}`
     });

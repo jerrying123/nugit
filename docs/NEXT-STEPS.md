@@ -6,6 +6,14 @@ This file is the **ordered tracker**: what to verify next, what to prune after t
 
 ---
 
+## Conventions when adding a feature
+
+1. **`docs/supported-workflows.md`** — Extend the right **user journey** so the feature is part of committed scope.
+2. **This file** — Add a row below under **In-flight features** (or extend Phase 1) with **manual test steps**. Automated tests alone are not sufficient; **each feature gets explicit manual verification** until checked off or deferred with a note.
+3. **Stack-shaped changes on GitHub** — If the feature is visible as **stacked PRs**, **`.nugit/stack.json`** on branch heads, or **split/propagate** outcomes, add a **test-repo recipe**: e.g. **`nugit view --repo jerrying123/test-repo --ref demo/…`**, branch/PR identifiers, and update **[jerrying123/test-repo](https://github.com/jerrying123/test-repo)** README (or linked doc) so anyone can open the same stack in one step. If the demo does not exist yet, keep an open row here until branches/PRs are published.
+
+---
+
 ## Current focus
 
 *Edit this block to the single next thing you’re doing (owner + optional date).*
@@ -15,6 +23,17 @@ This file is the **ordered tracker**: what to verify next, what to prune after t
 | **Now** | *(e.g. Manual pass: `nugit split` e2e on test-repo)* |
 | **Then** | *(e.g. Stack discovery modes + `stack graph --live`)* |
 | **Blocked on** | *(optional)* |
+
+---
+
+## In-flight features (manual test + test-repo visibility)
+
+*Append a row when implementing a new user-visible feature. Remove or check off when verified.*
+
+| Feature / change | Manual verification (steps) | test-repo visibility (if stack diff / PR stack) | Done |
+|--------------------|----------------------------|-------------------------------------------------|:----:|
+| **`nugit review` + browse + approve** | OAuth + PAT: hub sort, pick repo, inferred stack, **`a`** / **`e`**, **browse** tab + Enter preview, **`K`** clone; **`--auto-apply`** + **`review-autoapprove.json`** on a stale merge-only PR | Open stacked demo PRs on **test-repo**, run **`nugit review`** → pick repo → confirm chain matches **`nugit view --repo jerrying123/test-repo --ref`** tip branch | ☐ |
+| *(example)* | *(e.g. run `nugit split --pr N`, confirm stack.json)* | *(e.g. `nugit view --repo jerrying123/test-repo --ref demo/...`)* | ☐ |
 
 ---
 

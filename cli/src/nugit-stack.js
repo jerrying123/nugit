@@ -204,6 +204,26 @@ export function writeStackFile(root, doc) {
   fs.writeFileSync(stackJsonPath(root), JSON.stringify(doc, null, 2) + "\n");
 }
 
+/**
+ * Minimal stack doc for viewer-only flows (inferred stacks, no .nugit on disk).
+ * @param {string} repoFullName
+ * @param {string} createdBy
+ * @param {number[]} prNumbersBottomToTop
+ */
+export function createInferredStackDoc(repoFullName, createdBy, prNumbersBottomToTop) {
+  const prs = prNumbersBottomToTop.map((n, i) => ({
+    pr_number: n,
+    position: i + 1
+  }));
+  return {
+    version: 1,
+    repo_full_name: repoFullName,
+    created_by: createdBy,
+    prs,
+    inferred: true
+  };
+}
+
 export function createInitialStackDoc(repoFullName, createdBy) {
   return {
     version: 1,

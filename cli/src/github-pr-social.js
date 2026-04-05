@@ -124,3 +124,45 @@ export async function githubListAssignableUsers(owner, repo) {
   const r = encodeURIComponent(repo);
   return githubGetAllPages(`/repos/${o}/${r}/assignees`);
 }
+
+/**
+ * All pull reviews (paginated).
+ * @param {string} owner
+ * @param {string} repo
+ * @param {number} pullNumber
+ */
+export async function githubListPullReviewsAll(owner, repo, pullNumber) {
+  const o = encodeURIComponent(owner);
+  const r = encodeURIComponent(repo);
+  const n = encodeURIComponent(String(pullNumber));
+  return githubGetAllPages(`/repos/${o}/${r}/pulls/${n}/reviews`);
+}
+
+/**
+ * Post a single line-linked review comment on a PR (creates a new review thread).
+ *
+ * @param {string} owner
+ * @param {string} repo
+ * @param {number} pullNumber
+ * @param {{ body: string, commit_id: string, path: string, line: number, side?: "LEFT" | "RIGHT" }} payload
+ */
+export async function githubPostPullReviewLineComment(owner, repo, pullNumber, payload) {
+  const o = encodeURIComponent(owner);
+  const r = encodeURIComponent(repo);
+  const n = encodeURIComponent(String(pullNumber));
+  return githubRestJson("POST", `/repos/${o}/${r}/pulls/${n}/comments`, payload);
+}
+
+/**
+ * Submit a PR review (approve, comment, request changes).
+ * @param {string} owner
+ * @param {string} repo
+ * @param {number} pullNumber
+ * @param {{ event: string, body?: string, commit_id?: string }} payload
+ */
+export async function githubPostPullReview(owner, repo, pullNumber, payload) {
+  const o = encodeURIComponent(owner);
+  const r = encodeURIComponent(repo);
+  const n = encodeURIComponent(String(pullNumber));
+  return githubRestJson("POST", `/repos/${o}/${r}/pulls/${n}/reviews`, payload);
+}

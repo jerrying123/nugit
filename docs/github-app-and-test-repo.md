@@ -22,7 +22,7 @@ Remove the saved file: **`nugit auth logout`** (does not unset env vars).
 If you prefer not to use OAuth:
 
 1. GitHub → **Settings → Developer settings → Personal access tokens** (classic or fine-grained).
-2. Scopes for stack workflows: see **[stack-view.md](./stack-view.md)** (repo, read/write PRs, issues, etc.).
+2. Scopes for stack workflows + **`nugit review`**: see **[stack-view.md](./stack-view.md)**. **`nugit review`** needs the token to list **`/user/repos`** and run **`review-requested:`** search; use classic **`repo`** for private repos you review, or fine-grained equivalents (pull requests read/write + metadata).
 3. Point nugit at the token (pick one):
    ```bash
    export NUGIT_USER_TOKEN=ghp_...
@@ -46,6 +46,8 @@ Then use **`nugit init`**, **`nugit prs create`**, **`nugit stack add`**, **`nug
 Stack branching should be **linear** (each branch from the previous). See the root **README.md** and **`docs/nugit-format.md`**.
 
 Example linear branches in this monorepo’s ignored **`test-repo/`** sandbox (when populated): **`demo/todo-0-postgres`** → **`demo/todo-1-api`** → **`demo/todo-2-nicegui`** (Postgres + FastAPI todo API + NiceGUI UI). See **`test-repo/README.md`** on those branches.
+
+For a **deeper directory tree** (many adds/deletes, multi-level paths) after that stack is merged, follow **[test-repo-tree-nav-stack.md](./test-repo-tree-nav-stack.md)** (`demo/tree-nav-*`). From a `test-repo/` folder inside the monorepo, run **`../scripts/bootstrap-test-repo-tree-nav-stack.sh`** (`base` / `mid` / `tip`).
 
 ## VS Code extension
 

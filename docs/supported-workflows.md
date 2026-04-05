@@ -70,6 +70,13 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 - Commands that expose **`--json`** for machine-readable output.
 - **`nugit view --no-tui`** for non-interactive summary where supported.
 
+### 8. Review inbox and inferred stacks (`nugit review`)
+
+- **Requires a token** (**`nugit auth login`** or **`NUGIT_USER_TOKEN`** / PAT) with access to repos you review and permission to use **issue search** for `review-requested:` (classic **`repo`** scope covers private search; see **`docs/github-app-and-test-repo.md`**).
+- **Hub:** lists **`/user/repos`** (paginated), grouped by **organization vs user** owner; repos with **open PRs that request you as reviewer** are sorted to the top (via GitHub search).
+- **Stacks without `.nugit`:** open PRs in the chosen repo are grouped into **linear chains** when **`base.ref`** of one PR equals **`head.ref`** of another (same-repo heads only; fork heads skipped in v1).
+- **Viewer:** reuses the stack TUI with **full review pagination**, **stale-approval** detection (your **`APPROVE`** on an older **`commit_id`** vs current head), **compare**-based **merge-only vs risky** hint, **`a`** approve / **`e`** request changes, **`browse`** tab (git **tree** + file preview at head SHA, **`K`** shallow clone to tmp), and optional **`--auto-apply`** plus **`~/.config/nugit/review-autoapprove.json`** for conservative auto-re-approve (see **`docs/stack-view.md`**).
+
 ---
 
 ## Explicitly out of scope (this repo)
@@ -85,14 +92,25 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 ## Supported-but-secondary / caveats
 
 - **Fork-based split** or multi-remote flows: **not** the primary documented path; same-repo split is the default story.
+- **`nugit review` stack inference** may mis-order or split chains if branch naming diverges from strict stacking; prefer **`.nugit/stack.json`** when you rely on metadata.
 - **GitHub Enterprise:** supported via **`GITHUB_API_URL`**; OAuth app registration may differ from github.com — **`GITHUB_OAUTH_CLIENT_ID`** override when needed.
+
+---
+
+## New features (maintainer contract)
+
+Any **new user-visible capability** should follow this, in addition to code and automated tests:
+
+1. **This file** — Describe the feature under the right **user journey** (add bullets or a short subsection). If it changes boundaries, update **Out of scope** or **Caveats**.
+2. **[NEXT-STEPS.md](./NEXT-STEPS.md)** — Add a **manual verification** row (Phase 1 or **In-flight features**). **Every new feature is manually tested** before treating it as shipped; the checklist is the record.
+3. **Stack diffs / multi-PR stacks** — If the feature creates or depends on a **stack-shaped diff** on GitHub (stacked PRs, `.nugit/stack.json` on heads, split output, etc.), document an **easy replay** on the public sandbox **[jerrying123/test-repo](https://github.com/jerrying123/test-repo)** (or your fork): concrete **`nugit view --repo … --ref …`**, branch names, or PR links. Update that repo’s **README** (or a linked section) when maintainers need new branches/PRs to demo the feature.
 
 ---
 
 ## When editing the CLI
 
 - Prefer changes that **fit a row** in **User journeys** above.
-- If adding a major journey, **update this file** and add verification steps to **NEXT-STEPS.md**.
+- If adding a major journey, **update this file** and add verification steps to **NEXT-STEPS.md** (see **New features** above).
 - If removing code, confirm it is **not** required by any **supported** journey (or demote the journey here first).
 
 ---
