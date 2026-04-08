@@ -20,7 +20,7 @@
 |------|------|
 | **`nugit auth login`** | Default. GitHub **device flow** with **bundled OAuth App** client id; token saved to **`~/.config/nugit/github-token`**. |
 | **`GITHUB_OAUTH_CLIENT_ID`** | Optional override (custom OAuth App, fork, or policy). |
-| **`NUGIT_USER_TOKEN`** / **`STACKPR_USER_TOKEN`** / **`nugit auth pat --token ...`** | Alternative: classic or fine-grained PAT. `nugit auth pat` stores PAT metadata (with optional `--expires-at` for warnings). Env overrides saved file. |
+| **`NUGIT_USER_TOKEN`** / **`STACKPR_USER_TOKEN`** / **`nugit auth pat --token ...`** / **`nugit --token`** | Alternative: classic or fine-grained PAT. `nugit auth pat --token ...` stores PAT metadata (with optional `--expires-at` for warnings). Top-level `nugit --token` forces use of the stored token file for that run and ignores env token overrides for that process. |
 | **Unauthenticated reads** | **Public** repos only, **low** rate limits; disable with **`NUGIT_GITHUB_UNAUTHENTICATED=0`** if desired. |
 
 We **do not** require users to create a fine-grained PAT by hand for the happy path.
@@ -33,6 +33,7 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 
 - **`nugit auth login`** (no env required for default app) — device flow, opens browser, saves token.
 - **`nugit auth pat --token <token>`** — validate and store a PAT in user config.
+- **`nugit --token`** — force usage of the stored token file for this run (and fail fast if no stored token exists).
 - **`nugit auth pat --token <token> --expires-at YYYY-MM-DD`** — record PAT expiry date; nugit warns when <=14 days remain.
 - **`nugit auth pat --token <token> --no-store`** — validate only (no write).
 - **`nugit auth whoami`** — check which account a saved token belongs to.

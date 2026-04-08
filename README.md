@@ -32,6 +32,8 @@ nugit auth login
 nugit auth pat --token ghp_xxx --expires-at 2026-12-31
 # or: env var for one-off sessions
 export NUGIT_USER_TOKEN=ghp_...
+# force using stored token file for this run (ignore env token overrides)
+nugit --token --repo owner/repo
 
 # Home hub (TTY): [Enter] current dir | [s] review | [o] search | [q] quit
 nugit
@@ -54,9 +56,30 @@ nugit split --pr 42 --dry-run     # local branches only, no push
 ### PAT storage + expiry notifications
 
 - Store PAT: `nugit auth pat --token ghp_xxx --expires-at YYYY-MM-DD`
+- Force stored-token usage for a run: `nugit --token [other flags...]` (top-level flag)
+- Store a PAT in the file: `nugit auth pat --token ghp_xxx [--expires-at YYYY-MM-DD]`
+- In `--token` mode, env overrides are ignored for that process (`NUGIT_USER_TOKEN`, `STACKPR_USER_TOKEN`).
 - Validate only (no save): `nugit auth pat --token ghp_xxx --no-store`
 - The saved token is read automatically by all commands when env vars are unset.
 - If `--expires-at` is recorded and the PAT is close to expiration (<=14 days), nugit prints a warning on startup.
+
+### GitHub PAT permissions
+
+To make `nugit` fully usable (view + review + PR actions), create a PAT with:
+
+- **Classic PAT scopes**
+  - `repo`
+  - `read:user`
+
+- **Fine-grained PAT (minimum)**
+  - Repository permissions:
+    - **Pull requests:** Read and Write
+    - **Contents:** Read
+    - **Metadata:** Read
+  - Account permissions:
+    - **Profile:** Read
+
+If you only do public read-only viewing, fewer permissions can work, but review actions (approve/request changes/create PR) require pull request write access.
 
 ## Testing
 
