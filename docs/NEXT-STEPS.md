@@ -38,6 +38,7 @@ This file is the **ordered tracker**: what to verify next, what to prune after t
 | **Review hub back-stack** | `nugit --review-hub` → hub screen → pick repo → Repo Actions → Backspace → hub screen → Backspace → home. | — | ☐ |
 | **`nugit --no-tui --repo jerrying123/test-repo`** | Confirm non-interactive stack summary prints to stdout. | — | ☐ |
 | **`nugit --no-tui --review-hub`** | Confirm repo list (sorted by pending reviews) prints to stdout. | — | ☐ |
+| **PAT storage + expiry warning** | Run `nugit auth pat --token <token> --expires-at <near date>` and then run `nugit --no-tui --repo jerrying123/test-repo`; confirm startup warning is shown when <=14 days remain. Confirm `nugit auth pat --token <token> --no-store` does not overwrite saved token file. | — | ☐ |
 | **`nugit split` (no `.nugit` output)** | Split a PR, confirm no `.nugit/stack.json` is created; viewer refreshes from GitHub inference with new PR numbers. | `nugit --repo jerrying123/test-repo` after split | ☐ |
 
 ---

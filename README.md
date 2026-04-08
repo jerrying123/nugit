@@ -28,25 +28,35 @@ export PATH="/path/to/nugit/scripts:$PATH"
 
 # Auth: OAuth device flow (no env required — bundled app)
 nugit auth login
-# or: export NUGIT_USER_TOKEN=ghp_...
+# or: store a PAT (recommended for npm -g installs too)
+nugit auth pat --token ghp_xxx --expires-at 2026-12-31
+# or: env var for one-off sessions
+export NUGIT_USER_TOKEN=ghp_...
 
 # Home hub (TTY): [Enter] current dir | [s] review | [o] search | [q] quit
 nugit
 
 # View a specific repo
-nugit view owner/repo                       # infers stacks from open PRs
-nugit view --repo owner/repo --ref branch  # explicit branch
-nugit view --no-tui --repo owner/repo      # plain-text summary (scripts/CI)
+nugit --repo owner/repo                     # infers stacks from open PRs
+nugit --repo owner/repo --ref branch        # explicit branch
+nugit --no-tui --repo owner/repo            # plain-text summary (scripts/CI)
 
 # Review hub: pending review requests → inferred stacks → TUI
-nugit review
+nugit --review-hub
 
 # Split a PR into layered branches and new PRs
 nugit split --pr 42               # TUI: assign files to layers → push → PRs
 nugit split --pr 42 --dry-run     # local branches only, no push
 ```
 
-**Auth:** `nugit auth login` runs GitHub's device flow with a bundled OAuth App client id. Set `GITHUB_OAUTH_CLIENT_ID` only if you use your own OAuth App. Alternatively set `NUGIT_USER_TOKEN` / `STACKPR_USER_TOKEN`. Saved token: `~/.config/nugit/github-token`.
+**Auth:** `nugit auth login` runs GitHub's device flow with a bundled OAuth App client id. Set `GITHUB_OAUTH_CLIENT_ID` only if you use your own OAuth App. Alternatively run `nugit auth pat --token ...` (stores PAT metadata) or set `NUGIT_USER_TOKEN` / `STACKPR_USER_TOKEN` for a single session. Saved token file is user-scoped (`~/.config/nugit/github-token` or `$XDG_CONFIG_HOME/nugit/github-token`), so it works for local runs and `npm install -g nugit-cli`.
+
+### PAT storage + expiry notifications
+
+- Store PAT: `nugit auth pat --token ghp_xxx --expires-at YYYY-MM-DD`
+- Validate only (no save): `nugit auth pat --token ghp_xxx --no-store`
+- The saved token is read automatically by all commands when env vars are unset.
+- If `--expires-at` is recorded and the PAT is close to expiration (<=14 days), nugit prints a warning on startup.
 
 ## Testing
 
