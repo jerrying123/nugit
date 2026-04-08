@@ -694,29 +694,28 @@ export async function runStackViewCommand(opts) {
 
     if (next.type === "split") {
       try {
-        const r = findGitRoot();
-        if (!r) throw new Error("Not inside a git repository");
-        const { runSplitCommand } = await import("../split-view/run-split.js");
-        const splitResult = await runSplitCommand({
-          root: r,
+        const { launchSplitForPr } = await import("../split-view/launch-split.js");
+        const splitResult = await launchSplitForPr({
           owner,
           repo: repoName,
-          prNumber: /** @type {number} */ (next.prNumber),
-          dryRun: false
+          prNumber: /** @type {number} */ (next.prNumber)
         });
-        // Refresh viewer doc with the new inferred stack (post-split)
-        if (splitResult?.newPrNumbers?.length) {
+        if (splitResult.ok && splitResult.newPrNumbers?.length) {
           const { authMe } = await import("../api-client.js");
           const me = await authMe();
           const login = me && typeof me.login === "string" ? me.login : "viewer";
           doc = createInferredStackDoc(`${owner}/${repoName}`, login, splitResult.newPrNumbers);
+        } else if (!splitResult.ok && !splitResult.cancelled) {
+          // Only log an error for genuine failures; graceful cancel is silent.
+          console.error(`Split: ${splitResult.reason}`);
         }
+        // Always reload stack to reflect latest state.
         const reload = createSpinner("Reloading stack");
         reload.start();
         rows = await fetchStackPrDetails(owner, repoName, doc.prs, 6, mergedReviewFetch);
         reload.stop(`loaded ${rows.length} PR(s)`);
       } catch (e) {
-        console.error(`Split failed: ${String(e?.message || e)}`);
+        console.error(`Split failed: ${String(/** @type {{ message?: string }} */ (e)?.message || e)}`);
       }
       continue;
     }

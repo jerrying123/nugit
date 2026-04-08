@@ -45,6 +45,45 @@ export function listChangedFilesBetween(root, baseRef, headRef) {
 }
 
 /**
+ * Parse the raw text output of `git diff --numstat` into a stats map.
+ * Exported so it can be unit-tested without spawning a git process.
+ * @param {string} rawOutput
+ * @returns {Map<string, { add: number, del: number }>}
+ */
+export function parseNumstat(rawOutput) {
+  /** @type {Map<string, { add: number, del: number }>} */
+  const result = new Map();
+  for (const line of rawOutput.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const parts = trimmed.split("\t");
+    if (parts.length < 3) continue;
+    const add = parts[0] === "-" ? 0 : (Number.parseInt(parts[0], 10) || 0);
+    const del = parts[1] === "-" ? 0 : (Number.parseInt(parts[1], 10) || 0);
+    // git numstat rename format: "src/{old => new}/file" or "{old => new}"
+    const pathField = parts[2] || "";
+    const renameDest = pathField.match(/^(.*)\{.*=> (.*)\}(.*)$/);
+    const filePath = renameDest
+      ? `${renameDest[1]}${renameDest[2]}${renameDest[3]}`.replace(/\/+/g, "/")
+      : pathField;
+    result.set(filePath.trim(), { add, del });
+  }
+  return result;
+}
+
+/**
+ * Per-file add/del stats via `git diff --numstat`.
+ * @param {string} root
+ * @param {string} baseRef
+ * @param {string} headRef
+ * @returns {Map<string, { add: number, del: number }>}
+ */
+export function listNumstatBetween(root, baseRef, headRef) {
+  const out = gitExec(root, ["diff", "--numstat", `${baseRef}...${headRef}`]);
+  return parseNumstat(out);
+}
+
+/**
  * @param {string} root
  */
 export function assertCleanWorkingTree(root) {

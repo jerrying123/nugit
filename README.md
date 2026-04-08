@@ -49,6 +49,15 @@ nugit --review-hub
 # Split a PR into layered branches and new PRs
 nugit split --pr 42               # TUI: assign files to layers → push → PRs
 nugit split --pr 42 --dry-run     # local branches only, no push
+
+# From the Branches page (nugit → Repo Actions → [b]):
+#   [Enter/Space/c] → in-TUI PR composer (title, body, base picker — no browser)
+#   [p]             → push local branch to origin
+
+# From the PRs page (nugit → Repo Actions → [p]):
+#   [Enter/s]  → split selected PR in-TUI (file-to-layer assignment → stacked PRs)
+#              → dirty working tree: prompted to stash automatically before split
+#   [o]        → open PR URL in browser
 ```
 
 **Auth:** `nugit auth login` runs GitHub's device flow with a bundled OAuth App client id. Set `GITHUB_OAUTH_CLIENT_ID` only if you use your own OAuth App. Alternatively run `nugit auth pat --token ...` (stores PAT metadata) or set `NUGIT_USER_TOKEN` / `STACKPR_USER_TOKEN` for a single session. Saved token file is user-scoped (`~/.config/nugit/github-token` or `$XDG_CONFIG_HOME/nugit/github-token`), so it works for local runs and `npm install -g nugit-cli`.
