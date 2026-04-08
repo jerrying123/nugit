@@ -65,6 +65,7 @@ export function StackPickInk({
   );
 
   const [cursor, setCursor] = useState(0);
+  const [scrollOffset, setScrollOffset] = useState(0);
 
   const stacksRef = useRef(stacks);
   stacksRef.current = stacks;
@@ -91,6 +92,35 @@ export function StackPickInk({
     [visible, viewingTipPrNumber, viewingHeadRef, stacks]
   );
 
+  // Virtualized list window: render only items that fit in current terminal height.
+  const useSplitPane = cols >= SPLIT_MIN_COLS && visible.length > 0;
+  const paneH = Math.max(4, ttyRows - 4);
+  const estimatedCardRows = useSplitPane ? 6 : 5;
+  const reserveRows = useSplitPane ? 2 : 3;
+  const maxVisibleItems = Math.max(
+    1,
+    Math.min(visible.length, Math.floor(Math.max(1, paneH - reserveRows) / estimatedCardRows))
+  );
+
+  useLayoutEffect(() => {
+    // Keep offset valid when list size or viewport size changes.
+    setScrollOffset((off) => Math.max(0, Math.min(off, Math.max(0, visible.length - maxVisibleItems))));
+  }, [visible.length, maxVisibleItems, pickerSection]);
+
+  useLayoutEffect(() => {
+    // Keep cursor inside the virtual viewport.
+    setScrollOffset((off) => {
+      if (safe < off) return safe;
+      if (safe >= off + maxVisibleItems) return safe - maxVisibleItems + 1;
+      return off;
+    });
+  }, [safe, maxVisibleItems]);
+
+  const windowStart = Math.max(0, Math.min(scrollOffset, Math.max(0, visible.length - maxVisibleItems)));
+  const windowEnd = Math.min(visible.length, windowStart + maxVisibleItems);
+  const windowedVisible = visible.slice(windowStart, windowEnd);
+  const safeWindowIndex = Math.max(0, Math.min(windowedVisible.length - 1, safe - windowStart));
+
   const sectionLabel =
     pickerSection === "open"
       ? chalk.green("Open stacks")
@@ -102,6 +132,10 @@ export function StackPickInk({
         ? " · Backspace: back · Esc/q: cancel"
         : " · Esc/q: cancel";
   const hintLine = `${sectionLabel}${chalk.reset("")} · Tab · j/k · 1-9 · Enter${backHint}`;
+  const windowHint =
+    visible.length > maxVisibleItems
+      ? chalk.dim(`Showing ${windowStart + 1}-${windowEnd} of ${visible.length}`)
+      : "";
 
   useInput((input, key) => {
     const backKey = key.backspace || key.delete || input === "\x7f" || input === "\b";
@@ -136,8 +170,9 @@ export function StackPickInk({
     }
     if (/^[1-9]$/.test(input)) {
       const n = Number.parseInt(input, 10) - 1;
-      if (n < visibleRef.current.length) {
-        onPick(visibleRef.current[n] ?? null);
+      const idx = windowStart + n;
+      if (idx < visibleRef.current.length) {
+        onPick(visibleRef.current[idx] ?? null);
         exit();
       }
       return;
@@ -149,9 +184,6 @@ export function StackPickInk({
       exit();
     }
   });
-
-  const useSplitPane = cols >= SPLIT_MIN_COLS && visible.length > 0;
-  const paneH = Math.max(4, ttyRows - 4);
   const listW = Math.max(20, innerW - GRAPH_W - 2);
 
   const emptyTab =
@@ -160,7 +192,7 @@ export function StackPickInk({
       : null;
 
   if (useSplitPane) {
-    const graphLines = buildSplitGraphPane(visible, safe, GRAPH_W, paneH);
+    const graphLines = buildSplitGraphPane(windowedVisible, safeWindowIndex, GRAPH_W, paneH);
 
     return React.createElement(
       Box,
@@ -180,10 +212,12 @@ export function StackPickInk({
         React.createElement(
           Box,
           { flexDirection: "column", flexGrow: 1, width: listW },
+          windowHint ? React.createElement(Text, { dimColor: true }, windowHint) : null,
           emptyTab,
-          ...visible.map((s, i) => buildStackCard(s, i, {
-            sel: i === safe,
-            isViewing: viewingHighlightIdx >= 0 && i === viewingHighlightIdx,
+          ...windowedVisible.map((s, i) => buildStackCard(s, i, {
+            displayIndex: windowStart + i,
+            sel: i === safeWindowIndex,
+            isViewing: viewingHighlightIdx >= 0 && windowStart + i === viewingHighlightIdx,
             listW,
             inferTag: s && (s.inferredOnly || s.inferredFromViewerDoc)
           }))
@@ -198,10 +232,12 @@ export function StackPickInk({
     { flexDirection: "column", padding: 1, width: cols },
     React.createElement(Text, { color: "cyan", bold: true }, title),
     React.createElement(Text, { dimColor: true }, hintLine),
+    windowHint ? React.createElement(Text, { dimColor: true }, windowHint) : null,
     emptyTab,
-    ...visible.map((s, i) => buildStackCard(s, i, {
-      sel: i === safe,
-      isViewing: viewingHighlightIdx >= 0 && i === viewingHighlightIdx,
+    ...windowedVisible.map((s, i) => buildStackCard(s, i, {
+      displayIndex: windowStart + i,
+      sel: i === safeWindowIndex,
+      isViewing: viewingHighlightIdx >= 0 && windowStart + i === viewingHighlightIdx,
       listW: innerW - 4,
       inferTag: s && (s.inferredOnly || s.inferredFromViewerDoc)
     }))
@@ -221,9 +257,9 @@ export function StackPickInk({
  *
  * @param {object} s stack row
  * @param {number} i index
- * @param {{ sel: boolean, isViewing: boolean, listW: number, inferTag: any }} opts
+ * @param {{ displayIndex: number, sel: boolean, isViewing: boolean, listW: number, inferTag: any }} opts
  */
-function buildStackCard(s, i, { sel, isViewing, listW }) {
+function buildStackCard(s, i, { displayIndex, sel, isViewing, listW }) {
   const mark = sel ? "▶ " : "  ";
   const maxLabelW = Math.max(8, listW - 6);
 
@@ -241,7 +277,7 @@ function buildStackCard(s, i, { sel, isViewing, listW }) {
   const header = React.createElement(
     Text,
     { color: headerColor, bold: sel },
-    `${mark}[${i + 1}] #${s.tip_pr_number}`,
+    `${mark}[${displayIndex + 1}] #${s.tip_pr_number}`,
     inferSuffix,
     ` · ${pcLabel}`,
     diffPart

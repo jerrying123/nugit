@@ -77,12 +77,21 @@ async function _navLoop(opts) {
         continue;
       }
       if (action === "cwd") {
-        // Resolve CWD repo immediately; push repo_actions if found
-        const repoEntry = await _resolveCwdRepo();
-        if (repoEntry) {
-          navStack.push({ screen: "repo_actions", repo: repoEntry.repo, ref: repoEntry.ref });
+        // Resolve CWD repo immediately; push repo_actions if accessible.
+        const repoRes = await _resolveCwdRepo();
+        if (repoRes.ok) {
+          navStack.push({ screen: "repo_actions", repo: repoRes.repo, ref: repoRes.ref });
+          continue;
         }
-        // If not found, runHomePage already showed the disabled hint; just re-show home
+        if (repoRes.reason === "auth_or_access") {
+          console.error(
+            "Current directory repo exists but is not accessible with this token. " +
+              "Use [s] review hub to see repositories your token can access."
+          );
+        } else if (repoRes.reason === "not_repo") {
+          console.error("Not inside a git repository with a GitHub remote. Use [o] to search for a repo.");
+        }
+        // Return to home and allow [s] review hub / [o] search.
         continue;
       }
       if (action === "review") {
@@ -156,12 +165,12 @@ async function _navLoop(opts) {
       let repo = current.repo;
 
       if (!repo) {
-        const repoEntry = await _resolveCwdRepo();
-        if (!repoEntry) {
+        const repoRes = await _resolveCwdRepo();
+        if (!repoRes.ok) {
           navStack.pop();
           continue;
         }
-        repo = repoEntry.repo;
+        repo = repoRes.repo;
       }
 
       try {
@@ -205,9 +214,11 @@ async function _navLoop(opts) {
 }
 
 /**
- * Resolve the current directory's GitHub repo (owner/repo + default branch).
- * Returns null if not in a git repo or no GitHub remote found.
- * @returns {Promise<{ repo: string, ref: string } | null>}
+ * Resolve current directory GitHub repo with an explicit reason on failure.
+ * @returns {Promise<
+ *   | { ok: true, repo: string, ref: string }
+ *   | { ok: false, reason: "not_repo" | "auth_or_access" }
+ * >}
  */
 async function _resolveCwdRepo() {
   try {
@@ -217,14 +228,14 @@ async function _resolveCwdRepo() {
     const { parseRepoFullName } = await import("../nugit-stack.js");
 
     const root = findGitRoot();
-    if (!root) return null;
+    if (!root) return { ok: false, reason: "not_repo" };
     const repoFull = getRepoFullNameFromGitRoot(root);
     const { owner, repo } = parseRepoFullName(repoFull);
     const meta = await getRepoMetadata(owner, repo);
     const ref = (meta && typeof meta.default_branch === "string" ? meta.default_branch : null) || "main";
-    return { repo: repoFull, ref };
+    return { ok: true, repo: repoFull, ref };
   } catch {
-    return null;
+    return { ok: false, reason: "auth_or_access" };
   }
 }
 

@@ -5,6 +5,7 @@ import {
   startDeviceFlow,
   pollDeviceFlow,
   pollDeviceFlowUntilComplete,
+  getToken,
   savePat,
   authMe
 } from "./api-client.js";
@@ -26,6 +27,39 @@ import {
 import { getConfigPath } from "./user-config.js";
 import { runNugitTui } from "./tui/run-tui.js";
 
+/**
+ * Rewrite top-level `--token` flag to an internal alias to avoid colliding with
+ * `nugit auth pat --token <token>`.
+ *
+ * Supported:
+ * - `nugit --token ...`           -> `nugit --stored-token ...`
+ * - `nugit auth pat --token ...`  -> unchanged
+ *
+ * @param {string[]} argv
+ */
+function normalizeTopLevelTokenFlag(argv) {
+  const isAuthPat = argv[0] === "auth" && argv[1] === "pat";
+  if (isAuthPat) return argv;
+  /** @type {string[]} */
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--token") {
+      const next = argv[i + 1];
+      if (next && !next.startsWith("-")) {
+        throw new Error(
+          "Top-level `--token` is now a flag with no value. " +
+          "Use `nugit --token --repo owner/repo` to force stored token, or `nugit auth pat --token <token>` to store a PAT."
+        );
+      }
+      out.push("--stored-token");
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
+}
+
 const program = new Command();
 program.name("nugit").description("Nugit — browse and review stacked GitHub PRs");
 
@@ -43,10 +77,24 @@ program
   .option("--no-tui", "Non-interactive: print stack summary or repo list to stdout")
   .option("--repo <owner/repo>", "Skip home screen and open this repo directly")
   .option("--ref <branch>", "Branch or SHA for --repo (default: GitHub default branch)")
+  .option("--stored-token", "Use stored GitHub token file for this run (ignore env token overrides)")
   .option("--review-hub", "Open review hub instead of home screen")
   .option("--auto-apply", "With --review-hub: auto-approve allowlisted PRs when stale approval + merge-only delta")
   .action(async (opts) => {
     const tty = process.stdin.isTTY && process.stdout.isTTY;
+    if (opts.storedToken) {
+      // Force stored-token resolution path globally for this process.
+      process.env.NUGIT_FORCE_STORED_TOKEN = "1";
+      const tok = getToken();
+      if (!tok) {
+        throw new Error(
+          `No stored token found at ${getGithubTokenPath()}. ` +
+          "Run `nugit auth login` or `nugit auth pat --token <token>` first."
+        );
+      }
+      // Validate the stored token early so the failure mode is explicit.
+      await authMe();
+    }
 
     if (opts.reviewHub) {
       if (!opts.tui || !tty) {
@@ -179,7 +227,7 @@ auth
   .description("Validate PAT against GitHub (GET /user) and store it in ~/.config/nugit/github-token")
   .requiredOption("--token <token>", "GitHub PAT")
   .option("--expires-at <date>", "Optional PAT expiration date (YYYY-MM-DD or ISO timestamp) for expiry warnings")
-  .option("--no-store", "Validate only; do not save token file", false)
+  .option("--no-store", "Validate only; do not save token file")
   .option("--json", "Print full response", false)
   .action(async (opts) => {
     if (opts.expiresAt) {
@@ -306,7 +354,11 @@ program
 // Parse
 // ---------------------------------------------------------------------------
 
-program.parseAsync().catch((error) => {
+const normalizedArgv = normalizeTopLevelTokenFlag(process.argv.slice(2));
+if (normalizedArgv.includes("--stored-token")) {
+  process.env.NUGIT_FORCE_STORED_TOKEN = "1";
+}
+program.parseAsync(normalizedArgv, { from: "user" }).catch((error) => {
   console.error(error.message || error);
   process.exit(1);
 });

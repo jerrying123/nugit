@@ -10,8 +10,9 @@ let hasPrintedExpiryNotice = false;
  * @returns {string}
  */
 export function resolveGithubToken() {
-  if (process.env.NUGIT_USER_TOKEN) return process.env.NUGIT_USER_TOKEN;
-  if (process.env.STACKPR_USER_TOKEN) return process.env.STACKPR_USER_TOKEN;
+  const forceStored = process.env.NUGIT_FORCE_STORED_TOKEN === "1";
+  if (!forceStored && process.env.NUGIT_USER_TOKEN) return process.env.NUGIT_USER_TOKEN;
+  if (!forceStored && process.env.STACKPR_USER_TOKEN) return process.env.STACKPR_USER_TOKEN;
 
   const rec = readStoredGithubTokenRecord();
   const tok = rec?.token || "";
