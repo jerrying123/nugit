@@ -84,7 +84,7 @@ const auth = new Command("auth").description("GitHub authentication");
 auth
   .command("login")
   .description(
-    "OAuth device flow: opens browser (pre-filled code), waits for approval, saves token to ~/.config/nugit/github-token. " +
+    "OAuth device flow: opens browser (pre-filled code), waits for approval, saves token metadata to ~/.config/nugit/github-token. " +
       "Uses bundled OAuth App client id unless GITHUB_OAUTH_CLIENT_ID is set."
   )
   .option("--no-browser", "Do not launch a browser (open the printed URL yourself)", false)
@@ -127,7 +127,7 @@ auth
     const final = await pollDeviceFlowUntilComplete(deviceCode, interval);
     if (!final.access_token) throw new Error("No access_token from GitHub");
     const me = await savePat(final.access_token);
-    writeStoredGithubToken(final.access_token);
+    writeStoredGithubToken(final.access_token, { kind: "oauth", login: String(me.login || "") });
     const tokenPath = getGithubTokenPath();
     if (opts.json) {
       console.log(JSON.stringify({ login: me.login, token_path: tokenPath, saved: true }, null, 2));
@@ -160,7 +160,8 @@ auth
     }
     if (result.access_token) {
       await savePat(result.access_token);
-      writeStoredGithubToken(result.access_token);
+      const who = await authMe();
+      writeStoredGithubToken(result.access_token, { kind: "oauth", login: String(who?.login || "") });
       console.error(`\nToken saved to ${chalk.cyan(getGithubTokenPath())} (signed in as ${chalk.bold(String((await authMe()).login))}).`);
     }
   });
@@ -175,16 +176,41 @@ auth
 
 auth
   .command("pat")
-  .description("Validate PAT against GitHub (GET /user); token is not stored")
+  .description("Validate PAT against GitHub (GET /user) and store it in ~/.config/nugit/github-token")
   .requiredOption("--token <token>", "GitHub PAT")
+  .option("--expires-at <date>", "Optional PAT expiration date (YYYY-MM-DD or ISO timestamp) for expiry warnings")
+  .option("--no-store", "Validate only; do not save token file", false)
   .option("--json", "Print full response", false)
   .action(async (opts) => {
+    if (opts.expiresAt) {
+      const t = Date.parse(String(opts.expiresAt));
+      if (!Number.isFinite(t)) {
+        throw new Error("Invalid --expires-at. Use YYYY-MM-DD or ISO timestamp.");
+      }
+    }
     const result = await savePat(opts.token);
+    if (opts.store) {
+      writeStoredGithubToken(String(opts.token), {
+        kind: "pat",
+        login: String(result.login || result.me?.login || ""),
+        ...(opts.expiresAt ? { expiresAt: String(opts.expiresAt) } : {})
+      });
+    }
     if (opts.json) {
-      console.log(JSON.stringify(result, null, 2));
+      console.log(JSON.stringify({
+        ...result,
+        ...(opts.store ? { token_path: getGithubTokenPath(), stored: true } : { stored: false }),
+        ...(opts.expiresAt ? { expires_at: String(opts.expiresAt) } : {})
+      }, null, 2));
     } else {
       const login = result.login || result.me?.login;
       console.log(login ? chalk.green(`Token valid — signed in as ${chalk.bold(String(login))}`) : chalk.green("Token valid"));
+      if (opts.store) {
+        console.error(chalk.dim(`Stored token at ${getGithubTokenPath()}`));
+      }
+      if (opts.expiresAt) {
+        console.error(chalk.dim(`Recorded PAT expiry: ${String(opts.expiresAt)}`));
+      }
     }
   });
 

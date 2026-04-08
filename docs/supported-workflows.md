@@ -20,7 +20,7 @@
 |------|------|
 | **`nugit auth login`** | Default. GitHub **device flow** with **bundled OAuth App** client id; token saved to **`~/.config/nugit/github-token`**. |
 | **`GITHUB_OAUTH_CLIENT_ID`** | Optional override (custom OAuth App, fork, or policy). |
-| **`NUGIT_USER_TOKEN`** / **`STACKPR_USER_TOKEN`** / **`nugit auth pat`** | Alternative: classic or fine-grained PAT. Env overrides saved file. |
+| **`NUGIT_USER_TOKEN`** / **`STACKPR_USER_TOKEN`** / **`nugit auth pat --token ...`** | Alternative: classic or fine-grained PAT. `nugit auth pat` stores PAT metadata (with optional `--expires-at` for warnings). Env overrides saved file. |
 | **Unauthenticated reads** | **Public** repos only, **low** rate limits; disable with **`NUGIT_GITHUB_UNAUTHENTICATED=0`** if desired. |
 
 We **do not** require users to create a fine-grained PAT by hand for the happy path.
@@ -32,8 +32,11 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 ### 1. Sign in
 
 - **`nugit auth login`** (no env required for default app) — device flow, opens browser, saves token.
-- **`nugit auth pat --token <token>`** — validate and use a PAT.
+- **`nugit auth pat --token <token>`** — validate and store a PAT in user config.
+- **`nugit auth pat --token <token> --expires-at YYYY-MM-DD`** — record PAT expiry date; nugit warns when <=14 days remain.
+- **`nugit auth pat --token <token> --no-store`** — validate only (no write).
 - **`nugit auth whoami`** — check which account a saved token belongs to.
+- Saved token path is user-scoped (`$XDG_CONFIG_HOME/nugit/github-token` or `~/.config/nugit/github-token`) and works the same for local repo runs and globally installed (`npm install -g`) CLI usage.
 
 ### 2. Browse and act on a stack from the terminal
 
@@ -87,7 +90,7 @@ We **do not** require users to create a fine-grained PAT by hand for the happy p
 ### 5. Scripting and CI
 
 - Commands that expose **`--no-tui`** or **`--json`** for machine-readable output.
-- **`nugit view --no-tui`** for non-interactive summary where supported.
+- **`nugit --no-tui --repo owner/repo`** for non-interactive summary where supported.
 
 ---
 

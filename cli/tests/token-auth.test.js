@@ -58,4 +58,28 @@ describe("getToken and github-token file", () => {
     const { getToken } = await import("../src/api-client.js");
     expect(getToken()).toBe("from-env");
   });
+
+  it("reads structured token metadata file and resolves token", async () => {
+    const { writeStoredGithubToken } = await import("../src/token-store.js");
+    writeStoredGithubToken("pat-structured", {
+      kind: "pat",
+      login: "alice",
+      expiresAt: "2099-12-31"
+    });
+    const { getToken } = await import("../src/api-client.js");
+    expect(getToken()).toBe("pat-structured");
+  });
+
+  it("emits expiry warning when stored PAT is near expiration", async () => {
+    const soon = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const { writeStoredGithubToken, getStoredGithubTokenExpiryWarning } = await import("../src/token-store.js");
+    writeStoredGithubToken("pat-expiring", {
+      kind: "pat",
+      expiresAt: soon
+    });
+    const msg = getStoredGithubTokenExpiryWarning(14);
+    expect(msg).toContain("expires in");
+  });
 });
