@@ -12,6 +12,7 @@
  *   { screen: "repo_actions", repo: string, ref?: string, viewerLogin?: string }
  *   { screen: "viewer",       repo: string, ref?: string, viewerLogin?: string }
  *   { screen: "branches",     repo: string }
+ *   { screen: "prs",          repo: string }
  */
 import React from "react";
 import { render } from "ink";
@@ -30,7 +31,8 @@ import { runHomePage } from "./pages/home.js";
  * @typedef {{ screen: "repo_actions", repo: string, ref?: string, viewerLogin?: string }} RepoActionsEntry
  * @typedef {{ screen: "viewer",       repo: string, ref?: string, viewerLogin?: string }} ViewerEntry
  * @typedef {{ screen: "branches",     repo: string }} BranchesEntry
- * @typedef {HomeEntry | ReviewHubEntry | RepoSearchEntry | RepoActionsEntry | ViewerEntry | BranchesEntry} NavEntry
+ * @typedef {{ screen: "prs",          repo: string }} PrsEntry
+ * @typedef {HomeEntry | ReviewHubEntry | RepoSearchEntry | RepoActionsEntry | ViewerEntry | BranchesEntry | PrsEntry} NavEntry
  */
 
 /**
@@ -157,6 +159,10 @@ async function _navLoop(opts) {
         navStack.push({ screen: "branches", repo: current.repo });
         continue;
       }
+      if (action === "prs") {
+        navStack.push({ screen: "prs", repo: current.repo });
+        continue;
+      }
       navStack.pop();
       continue;
     }
@@ -203,7 +209,142 @@ async function _navLoop(opts) {
 
     if (current.screen === "branches") {
       const { runRepoBranchesPage } = await import("./pages/repo-branches.js");
-      await runRepoBranchesPage({ repo: current.repo });
+      const { SplitResultScreen } = await import("./pages/repo-prs.js");
+      // Loop so split / PR compose can re-open the branches page without a nav flash.
+      let branchesLoop = true;
+      while (branchesLoop) {
+        clearInkScreen();
+        const branchResult = await runRepoBranchesPage({ repo: current.repo });
+
+        if (branchResult.action === "back") {
+          branchesLoop = false;
+          break;
+        }
+
+        if (branchResult.action === "split") {
+          const { launchSplitForBranchName } = await import("../split-view/launch-split.js");
+          clearInkScreen();
+          const splitResult = await launchSplitForBranchName({
+            owner: branchResult.owner,
+            repo: branchResult.repoName,
+            branchName: branchResult.branchName,
+            defaultBranch: branchResult.defaultBranch
+          });
+          clearInkScreen();
+          if (!splitResult.ok && splitResult.cancelled) {
+            // Graceful cancel — loop back silently.
+          } else {
+            const resultMsg = splitResult.ok
+              ? `Split complete — ${splitResult.newPrNumbers.length} new PR(s): ${splitResult.newPrNumbers.map((n) => `#${n}`).join(", ")}`
+              : splitResult.reason;
+            const { waitUntilExit } = render(
+              React.createElement(SplitResultScreen, { ok: splitResult.ok, message: resultMsg })
+            );
+            await waitUntilExit();
+          }
+          // Loop back to branches page with fresh data.
+          continue;
+        }
+
+        if (branchResult.action === "pr_compose") {
+          // Push first if the branch is local-only or local-ahead.
+          if (branchResult.localRoot &&
+              (branchResult.status === "local_only" || branchResult.status === "local_ahead")) {
+            const { spawnSync } = await import("child_process");
+            spawnSync("git", ["push", "origin", branchResult.branchName],
+              { cwd: branchResult.localRoot, stdio: "pipe" });
+          }
+          const { withLoadingScreen } = await import("../utilities/loading.js");
+          const { listRemoteBranches } = await import("../services/repo-branches.js");
+          let baseCandidates = ["main", "master", "develop"];
+          try {
+            const remoteBranches = await listRemoteBranches(branchResult.owner, branchResult.repoName);
+            baseCandidates = remoteBranches.map((b) => b.name).filter(Boolean);
+          } catch { /* use defaults */ }
+          const preferred = ["main", "master", "develop", "dev"];
+          const defaultBase = preferred.find((p) => baseCandidates.includes(p)) ?? baseCandidates[0] ?? "main";
+          const { runPrComposePage } = await import("./pages/pr-compose.js");
+          const composeResult = await runPrComposePage({
+            owner: branchResult.owner,
+            repo: branchResult.repoName,
+            head: branchResult.branchName,
+            baseCandidates,
+            defaultBase,
+            defaultTitle: branchResult.branchName
+              .replace(/^(feat|fix|chore|refactor|docs|test|ci|build)\//i, "")
+              .replace(/[-_/]/g, " ")
+              .replace(/\b\w/g, (c) => c.toUpperCase())
+              .trim()
+          });
+          if (composeResult.ok) {
+            let created = null;
+            let createErr = null;
+            try {
+              const { createSinglePr } = await import("../services/pr-create.js");
+              await withLoadingScreen("Creating PR…", async () => {
+                created = await createSinglePr({
+                  owner: branchResult.owner,
+                  repo: branchResult.repoName,
+                  head: branchResult.branchName,
+                  base: composeResult.base,
+                  title: composeResult.title,
+                  body: composeResult.body
+                });
+              });
+            } catch (e) {
+              createErr = String(e?.message || e);
+            }
+            clearInkScreen();
+            const { render: inkRender } = await import("ink");
+            const PrResultScreen = (await import("./pages/repo-branches.js")).PrResultScreen;
+            const { waitUntilExit } = inkRender(
+              React.createElement(PrResultScreen, { created, error: createErr })
+            );
+            await waitUntilExit();
+          }
+          // Loop back to branches page.
+          continue;
+        }
+      }
+      navStack.pop();
+      continue;
+    }
+
+    if (current.screen === "prs") {
+      const { runRepoPrsPage, SplitResultScreen } = await import("./pages/repo-prs.js");
+      // Loop so split can re-open the PRs page after completing, without a nav-stack flash.
+      let prsLoop = true;
+      while (prsLoop) {
+        clearInkScreen();
+        const prsResult = await runRepoPrsPage({ repo: current.repo });
+        if (prsResult.action === "back") {
+          prsLoop = false;
+          break;
+        }
+        if (prsResult.action === "split") {
+          const { launchSplitForPr } = await import("../split-view/launch-split.js");
+          clearInkScreen();
+          const splitResult = await launchSplitForPr({
+            owner: prsResult.owner,
+            repo: prsResult.repoName,
+            prNumber: prsResult.prNumber
+          });
+          clearInkScreen();
+          // Graceful cancel: user pressed q/Esc — skip the result screen.
+          if (!splitResult.ok && splitResult.cancelled) {
+            // Loop back to PRs page silently.
+          } else {
+            const resultMsg = splitResult.ok
+              ? `Split complete — ${splitResult.newPrNumbers.length} new PR(s): ${splitResult.newPrNumbers.map((n) => `#${n}`).join(", ")}`
+              : splitResult.reason;
+            const { waitUntilExit } = render(
+              React.createElement(SplitResultScreen, { ok: splitResult.ok, message: resultMsg })
+            );
+            await waitUntilExit();
+          }
+          // Loop back to re-show PRs page with fresh data.
+        }
+      }
       navStack.pop();
       continue;
     }

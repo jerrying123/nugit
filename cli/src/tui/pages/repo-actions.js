@@ -3,7 +3,8 @@
  *
  * Keys:
  *   Enter / s   → Review stacks (stack picker + viewer)
- *   b           → Branches / PRs
+ *   b           → Branches — list local + remote branches, push, create PRs
+ *   p           → PRs — list open pull requests, split in-TUI
  *   Backspace   → go back
  *   q / Esc     → go back
  */
@@ -13,7 +14,7 @@ import chalk from "chalk";
 import { clearInkScreen } from "../../utilities/terminal.js";
 
 /**
- * @typedef {"stacks" | "branches" | "back"} RepoAction
+ * @typedef {"stacks" | "branches" | "prs" | "back"} RepoAction
  */
 
 /**
@@ -55,6 +56,10 @@ function RepoActionsApp({ repo, result }) {
       finish("branches");
       return;
     }
+    if (input === "p") {
+      finish("prs");
+      return;
+    }
   });
 
   return React.createElement(
@@ -73,7 +78,13 @@ function RepoActionsApp({ repo, result }) {
       Text,
       {},
       chalk.whiteBright("[b]"),
-      "    Branches / PRs — list, push, and open PRs for branches"
+      "    Branches — list local + remote branches, push, create PRs"
+    ),
+    React.createElement(
+      Text,
+      {},
+      chalk.whiteBright("[p]"),
+      "    PRs — open pull requests, split into stacks"
     ),
     React.createElement(Text, {}, ""),
     React.createElement(Text, { dimColor: true }, "Backspace / [q]  back")
